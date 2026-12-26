@@ -159,3 +159,44 @@ test('upgrade removes untouched sample entries and keeps real entries across ver
   assert.equal(ctx.getBudget().total, 20000);
   assert.ok(storage.getItem('finance_tracker_data_pre_cleanup_backup'), 'Expected backup before removing sample entries');
 });
+
+test('entry added at 2:00 AM IST carries that day local date, not yesterday UTC', () => {
+  const { execFileSync } = require('node:child_process');
+  const script = `
+    const fs = require('node:fs');
+    const vm = require('node:vm');
+    // 2026-12-26 02:00:00 IST == 2026-12-25 20:30:00 UTC
+    const RealDate = Date;
+    const fixedMs = new RealDate('2026-12-25T20:30:00.000Z').getTime();
+    class FakeDate extends RealDate {
+      constructor(...args) { super(...(args.length ? args : [fixedMs])); }
+      static now() { return fixedMs; }
+    }
+    const store = new Map();
+    const ctx = {
+      Date: FakeDate, Math, Number, String, Array, Object, JSON, Set, Map, RegExp,
+      parseFloat, parseInt, isNaN,
+      console: { log(){}, warn(){}, error(){} },
+      localStorage: {
+        getItem: k => store.has(k) ? store.get(k) : null,
+        setItem: (k, v) => store.set(k, String(v)),
+        removeItem: k => store.delete(k)
+      },
+      document: { addEventListener(){}, querySelector: () => null, querySelectorAll: () => [] },
+      window: {}, globalThis: null
+    };
+    ctx.globalThis = ctx;
+    vm.createContext(ctx);
+    vm.runInContext(fs.readFileSync('js/utils.js', 'utf8'), ctx);
+    vm.runInContext(fs.readFileSync('js/data.js', 'utf8'), ctx);
+    const tx = ctx.addTransaction({ name: 'Late Snack', amount: 80, category: 'food' });
+    console.log(JSON.stringify({ today: ctx.getToday(), date: tx.date }));
+  `;
+  const out = execFileSync(process.execPath, ['-e', script], {
+    env: { ...process.env, TZ: 'Asia/Kolkata' },
+    encoding: 'utf8'
+  }).trim();
+  const parsed = JSON.parse(out);
+  assert.equal(parsed.today, '2026-12-26');
+  assert.equal(parsed.date, '2026-12-26');
+});

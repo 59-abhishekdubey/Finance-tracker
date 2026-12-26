@@ -126,20 +126,29 @@ function getIncomeCategoryColor(category) {
 
 // ========== DATE HELPERS ==========
 
-// Get last N days as array of date strings
+// Format a Date object as local YYYY-MM-DD (never use toISOString() for calendar dates)
+function toLocalDateString(date = new Date()) {
+    const d = date instanceof Date ? date : new Date(date);
+    const year = d.getFullYear();
+    const month = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${year}-${month}-${day}`;
+}
+
+// Get last N days as array of local YYYY-MM-DD date strings
 function getLastNDays(n) {
     const dates = [];
     for (let i = n - 1; i >= 0; i--) {
         const date = new Date();
         date.setDate(date.getDate() - i);
-        dates.push(date.toISOString().split('T')[0]);
+        dates.push(toLocalDateString(date));
     }
     return dates;
 }
 
-// Get date string for today
+// Get date string for today (local time)
 function getToday() {
-    return new Date().toISOString().split('T')[0];
+    return toLocalDateString(new Date());
 }
 
 // Check if date is today

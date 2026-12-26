@@ -7,7 +7,7 @@ Status: TODO, IN-PROGRESS, DONE, BLOCKED, NEEDS-ME
 | T01 | Test safety net | DONE |
 | T02 | Stop deleting history | DONE |
 | T03 | Remove fake data | DONE |
-| T04 | Correct dates | TODO |
+| T04 | Correct dates | DONE |
 | T05 | One data layer | TODO |
 | T06 | Edit and delete | TODO |
 | T07 | Recurring payments | TODO |
@@ -62,6 +62,15 @@ Plan:
 Files changed: `js/data.js`, `tests/unit/money.test.js`, `agent-kit/PROGRESS.md`.
 Proof: `npm test` → exit 0 (8/8 unit tests pass including empty start and upgrade preserving real entries while removing untouched samples and keeping backup; 1/1 Playwright e2e smoke test pass).
 Next: T04 (Correct dates).
+
+### T04 — Correct dates (DONE)
+Plan:
+1. Add `toLocalDateString(date)` in `js/utils.js` using local year/month/day (never `toISOString()`).
+2. Update `getToday()`, `getLastNDays()`, `data.js`, `date-picker.js`, `enhanced-charts.js`, and `settings.js` filenames to use `toLocalDateString()`. Remove duplicate `getLastNDays` in `enhanced-charts.js`.
+3. Add a unit test simulating 2:00 AM IST (`2026-12-26T02:00:00+05:30` = `2026-12-25T20:30:00Z`) asserting date is `2026-12-26`, not `2026-12-25`.
+Files changed: `js/utils.js`, `js/data.js`, `js/date-picker.js`, `js/enhanced-charts.js`, `js/settings.js`, `tests/unit/money.test.js`, `agent-kit/PROGRESS.md`.
+Proof: `npm test` → exit 0 (9/9 unit tests pass including 2:00 AM IST local-date check under `TZ=Asia/Kolkata`; 1/1 Playwright e2e smoke test pass).
+Next: T05 (One data layer).
 
 ## Found along the way
 - Chart.js is loaded from CDN; blocking CDN causes `ReferenceError: Chart is not defined` (handled in T22 by self-hosting Chart.js).

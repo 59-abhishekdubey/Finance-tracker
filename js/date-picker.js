@@ -128,7 +128,7 @@ function selectPreset(preset, evt) {
         case 'yesterday': {
             const yesterday = new Date(today);
             yesterday.setDate(yesterday.getDate() - 1);
-            startDate = yesterday.toISOString().split('T')[0];
+            startDate = toLocalDateString(yesterday);
             endDate = startDate;
             label = 'Yesterday';
             break;
@@ -137,7 +137,7 @@ function selectPreset(preset, evt) {
         case 'last7days': {
             const last7 = new Date(today);
             last7.setDate(last7.getDate() - 6);
-            startDate = last7.toISOString().split('T')[0];
+            startDate = toLocalDateString(last7);
             endDate = getToday();
             label = 'Last 7 Days';
             break;
@@ -146,14 +146,14 @@ function selectPreset(preset, evt) {
         case 'last30days': {
             const last30 = new Date(today);
             last30.setDate(last30.getDate() - 29);
-            startDate = last30.toISOString().split('T')[0];
+            startDate = toLocalDateString(last30);
             endDate = getToday();
             label = 'Last 30 Days';
             break;
         }
             
         case 'thisMonth': {
-            startDate = new Date(today.getFullYear(), today.getMonth(), 1).toISOString().split('T')[0];
+            startDate = toLocalDateString(new Date(today.getFullYear(), today.getMonth(), 1));
             endDate = getToday();
             label = 'This Month';
             break;
@@ -161,15 +161,15 @@ function selectPreset(preset, evt) {
             
         case 'lastMonth': {
             const lastMonth = new Date(today.getFullYear(), today.getMonth() - 1, 1);
-            startDate = lastMonth.toISOString().split('T')[0];
+            startDate = toLocalDateString(lastMonth);
             const lastMonthEnd = new Date(today.getFullYear(), today.getMonth(), 0);
-            endDate = lastMonthEnd.toISOString().split('T')[0];
+            endDate = toLocalDateString(lastMonthEnd);
             label = 'Last Month';
             break;
         }
             
         case 'thisYear': {
-            startDate = new Date(today.getFullYear(), 0, 1).toISOString().split('T')[0];
+            startDate = toLocalDateString(new Date(today.getFullYear(), 0, 1));
             endDate = getToday();
             label = 'This Year';
             break;

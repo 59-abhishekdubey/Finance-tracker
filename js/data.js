@@ -374,7 +374,7 @@ function calculateNextDueDate(frequency, fromDate) {
             break;
     }
     
-    return date.toISOString().split('T')[0];
+    return toLocalDateString(date);
 }
 
 // Get frequency label

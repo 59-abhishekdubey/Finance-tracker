@@ -134,9 +134,9 @@ function createCategoryComparisonChart(transactions) {
         const ctx = canvas.getContext('2d');
         
         const now = new Date();
-        const thisMonthStart = new Date(now.getFullYear(), now.getMonth(), 1).toISOString().split('T')[0];
-        const lastMonthStart = new Date(now.getFullYear(), now.getMonth() - 1, 1).toISOString().split('T')[0];
-        const lastMonthEnd = new Date(now.getFullYear(), now.getMonth(), 0).toISOString().split('T')[0];
+        const thisMonthStart = toLocalDateString(new Date(now.getFullYear(), now.getMonth(), 1));
+        const lastMonthStart = toLocalDateString(new Date(now.getFullYear(), now.getMonth() - 1, 1));
+        const lastMonthEnd = toLocalDateString(new Date(now.getFullYear(), now.getMonth(), 0));
         
         const thisMonth = transactions.filter(t => t.date >= thisMonthStart && t.transactionType !== 'income');
         const lastMonth = transactions.filter(t => t.date >= lastMonthStart && t.date <= lastMonthEnd && t.transactionType !== 'income');
@@ -277,17 +277,6 @@ function createIncomeExpenseTrendChart(transactions, days = 30) {
     }, 100);
     
     return canvas;
-}
-
-// Get last N days in YYYY-MM-DD format
-function getLastNDays(n) {
-    const dates = [];
-    for (let i = n - 1; i >= 0; i--) {
-        const date = new Date();
-        date.setDate(date.getDate() - i);
-        dates.push(date.toISOString().split('T')[0]);
-    }
-    return dates;
 }
 
 console.log('✅ Enhanced charts module loaded');

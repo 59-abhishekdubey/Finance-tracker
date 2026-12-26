@@ -30,7 +30,7 @@ function exportDataToCSV() {
     const url = globalThis.URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.download =`finance-tracker-${new Date().toISOString().split('T')[0]}.csv`;
+    link.download = `finance-tracker-${getToday()}.csv`;
     link.click();
     globalThis.URL.revokeObjectURL(url);
     
@@ -60,7 +60,7 @@ function exportDataToJSON() {
     const url = globalThis.URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.download = `finance-tracker-${new Date().toISOString().split('T')[0]}.json`;
+    link.download = `finance-tracker-${getToday()}.json`;
     link.click();
     globalThis.URL.revokeObjectURL(url);
     
