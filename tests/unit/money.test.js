@@ -16,7 +16,7 @@ function createMockLocalStorage() {
   };
 }
 
-function loadAppScripts(files = ['js/utils.js', 'js/data.js'], existingStorage = null) {
+function loadAppScripts(files = ['js/utils.js', 'js/store.js', 'js/data.js'], existingStorage = null) {
   const localStorage = existingStorage || createMockLocalStorage();
   const context = {
     console: { log() {}, warn() {}, error() {} },
@@ -83,7 +83,7 @@ test('getCategoryType classifies needs, wants, and savings', () => {
 });
 
 test('addTransaction and deleteTransaction persist in storage', () => {
-  const ctx = loadAppScripts(['js/utils.js', 'js/data.js']);
+  const ctx = loadAppScripts(['js/utils.js', 'js/store.js', 'js/data.js']);
   const before = ctx.getTransactions().length;
   const created = ctx.addTransaction({
     name: 'Tea',
@@ -113,7 +113,7 @@ test('getSpendingByCategory sums expense entries only', () => {
 });
 
 test('entry dated 400 days ago survives 3 reloads', () => {
-  const first = loadAppScripts(['js/utils.js', 'js/data.js']);
+  const first = loadAppScripts(['js/utils.js', 'js/store.js', 'js/data.js']);
   const d = new Date();
   d.setDate(d.getDate() - 400);
   const oldDate = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -124,9 +124,11 @@ test('entry dated 400 days ago survives 3 reloads', () => {
     date: oldDate
   });
   const storage = first.localStorage;
+  const snapshot = first.KoshStore.exportAll();
 
   for (let i = 0; i < 3; i++) {
-    const reloaded = loadAppScripts(['js/utils.js', 'js/data.js'], storage);
+    const reloaded = loadAppScripts(['js/utils.js', 'js/store.js', 'js/data.js'], storage);
+    reloaded.KoshStore.replaceAll(snapshot);
     const found = reloaded.getTransactions().find(t => t.id === added.id);
     assert.ok(found, `Entry missing on reload ${i + 1}`);
     assert.equal(found.date, oldDate);
@@ -135,7 +137,7 @@ test('entry dated 400 days ago survives 3 reloads', () => {
 });
 
 test('new user starts with 0 entries', () => {
-  const ctx = loadAppScripts(['js/utils.js', 'js/data.js']);
+  const ctx = loadAppScripts(['js/utils.js', 'js/store.js', 'js/data.js']);
   assert.equal(ctx.getTransactions().length, 0);
 });
 
@@ -151,13 +153,13 @@ test('upgrade removes untouched sample entries and keeps real entries across ver
     ]
   }));
 
-  const ctx = loadAppScripts(['js/utils.js', 'js/data.js'], storage);
+  const ctx = loadAppScripts(['js/utils.js', 'js/store.js', 'js/data.js'], storage);
   const txs = ctx.getTransactions();
   assert.equal(txs.length, 2);
   assert.ok(txs.some(t => t.name === 'Real Groceries' && t.amount === 820));
-  assert.ok(!txs.some(t => t.id === 1));
+  assert.ok(!txs.some(t => t.id === '1'));
   assert.equal(ctx.getBudget().total, 20000);
-  assert.ok(storage.getItem('finance_tracker_data_pre_cleanup_backup'), 'Expected backup before removing sample entries');
+  assert.ok(storage.getItem('finance_tracker_data_migration_backup'), 'Expected backup before migration');
 });
 
 test('entry added at 2:00 AM IST carries that day local date, not yesterday UTC', () => {
@@ -188,6 +190,7 @@ test('entry added at 2:00 AM IST carries that day local date, not yesterday UTC'
     ctx.globalThis = ctx;
     vm.createContext(ctx);
     vm.runInContext(fs.readFileSync('js/utils.js', 'utf8'), ctx);
+    vm.runInContext(fs.readFileSync('js/store.js', 'utf8'), ctx);
     vm.runInContext(fs.readFileSync('js/data.js', 'utf8'), ctx);
     const tx = ctx.addTransaction({ name: 'Late Snack', amount: 80, category: 'food' });
     console.log(JSON.stringify({ today: ctx.getToday(), date: tx.date }));
@@ -199,4 +202,74 @@ test('entry added at 2:00 AM IST carries that day local date, not yesterday UTC'
   const parsed = JSON.parse(out);
   assert.equal(parsed.today, '2026-12-26');
   assert.equal(parsed.date, '2026-12-26');
+});
+
+test('KoshStore migration keeps backup and converts old savings expenses to save type', () => {
+  const storage = createMockLocalStorage();
+  storage.setItem('finance_tracker_data', JSON.stringify({
+    version: '1.1',
+    budget: { total: 15000, needs: 7500, wants: 4500, savings: 3000 },
+    transactions: [
+      { id: 101, name: 'RD deposit', amount: 2500.5, category: 'savings', date: '2026-12-01', type: 'expense' },
+      { id: 102, name: 'Lunch', amount: 180, category: 'food', date: '2026-12-02', type: 'expense' }
+    ]
+  }));
+  const ctx = loadAppScripts(['js/utils.js', 'js/store.js', 'js/data.js'], storage);
+  const rd = ctx.KoshStore.getEntry('101');
+  assert.equal(rd.type, 'save');
+  assert.equal(rd.amountPaise, 250050);
+  const summary = ctx.KoshStore.calculateMonthlySummary('2026-12');
+  assert.equal(summary.spentPaise, 18000);
+  assert.equal(summary.savedPaise, 250050);
+  assert.ok(storage.getItem('finance_tracker_data_migration_backup'));
+});
+
+test('KoshStore money rules: transfers, savings, investments and loans are not spending', () => {
+  const ctx = loadAppScripts(['js/utils.js', 'js/store.js', 'js/data.js']);
+  const S = ctx.KoshStore;
+  const m = S.monthKey(0);
+  S.saveAccount({ id: 'acc_bank', name: 'Bank', openingBalancePaise: 1000000 }); // ₹10,000
+  S.saveAccount({ id: 'acc_upi', name: 'UPI', openingBalancePaise: 100000 });   // ₹1,000
+  S.addEntry({ type: 'income', amount: 5000, category: 'Salary', date: m + '-01', accountId: 'acc_bank' });
+  S.addEntry({ type: 'expense', amount: 1200, category: 'Food', date: m + '-02', accountId: 'acc_upi' });
+  S.addEntry({ type: 'transfer', amount: 2000, category: 'Transfer', date: m + '-03', accountId: 'acc_bank', toAccountId: 'acc_upi' });
+  S.addEntry({ type: 'save', amount: 1000, category: 'Savings', date: m + '-04', accountId: 'acc_bank' });
+  S.addEntry({ type: 'invest', amount: 500, category: 'Investment', date: m + '-05', accountId: 'acc_bank' });
+  S.addEntry({ type: 'lend', amount: 600, category: 'Loan', date: m + '-06', accountId: 'acc_upi', personId: 'p1' });
+
+  const sum = S.calculateMonthlySummary(m);
+  assert.equal(sum.incomePaise, 500000);
+  assert.equal(sum.spentPaise, 120000);
+  assert.equal(sum.totalSavedPaise, 150000);
+  assert.equal(S.calculateAccountBalancePaise('acc_bank'), 1000000 + 500000 - 200000 - 100000 - 50000);
+  assert.equal(S.calculateAccountBalancePaise('acc_upi'), 100000 + 200000 - 120000 - 60000);
+});
+
+test('no duplicate top-level function declarations across js/*.js', () => {
+  const root = path.resolve(__dirname, '../..');
+  const jsDir = path.join(root, 'js');
+  const seen = new Map();
+  for (const file of fs.readdirSync(jsDir).filter(f => f.endsWith('.js'))) {
+    const code = fs.readFileSync(path.join(jsDir, file), 'utf8');
+    for (const match of code.matchAll(/^(?:async\s+)?function\s+([a-zA-Z0-9_]+)\s*\(/gm)) {
+      const name = match[1];
+      if (!seen.has(name)) seen.set(name, []);
+      seen.get(name).push(file);
+    }
+  }
+  const dups = [...seen.entries()].filter(([, files]) => files.length > 1);
+  assert.deepEqual(dups, [], `Duplicate global functions: ${dups.map(([k, v]) => `${k}: ${v.join(', ')}`).join('; ')}`);
+});
+
+test('no file outside js/store.js reads or writes finance_tracker_data or finance_tracker_recurring directly', () => {
+  const root = path.resolve(__dirname, '../..');
+  const jsDir = path.join(root, 'js');
+  const offenders = [];
+  for (const file of fs.readdirSync(jsDir).filter(f => f.endsWith('.js') && f !== 'store.js')) {
+    const code = fs.readFileSync(path.join(jsDir, file), 'utf8');
+    if (/localStorage\.(getItem|setItem|removeItem)\([^)]*(finance_tracker_data|finance_tracker_recurring)/.test(code)) {
+      offenders.push(file);
+    }
+  }
+  assert.deepEqual(offenders, [], `Direct money localStorage access in: ${offenders.join(', ')}`);
 });

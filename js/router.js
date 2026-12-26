@@ -146,12 +146,6 @@ function navigateTo(screenId) {
     }
 }
 
-// Handle logout
-function handleLogout() {
-    logoutUser();
-    showLandingPage();
-}
-
 // Override the existing switchScreen function to use router
 if (globalThis.window !== undefined) {
     globalThis.switchScreen = function(screenId) {

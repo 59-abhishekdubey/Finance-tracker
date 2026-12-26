@@ -8,7 +8,7 @@ Status: TODO, IN-PROGRESS, DONE, BLOCKED, NEEDS-ME
 | T02 | Stop deleting history | DONE |
 | T03 | Remove fake data | DONE |
 | T04 | Correct dates | DONE |
-| T05 | One data layer | TODO |
+| T05 | One data layer | DONE |
 | T06 | Edit and delete | TODO |
 | T07 | Recurring payments | TODO |
 | T08 | Monthly totals and health score | TODO |
@@ -71,6 +71,17 @@ Plan:
 Files changed: `js/utils.js`, `js/data.js`, `js/date-picker.js`, `js/enhanced-charts.js`, `js/settings.js`, `tests/unit/money.test.js`, `agent-kit/PROGRESS.md`.
 Proof: `npm test` → exit 0 (9/9 unit tests pass including 2:00 AM IST local-date check under `TZ=Asia/Kolkata`; 1/1 Playwright e2e smoke test pass).
 Next: T05 (One data layer).
+
+### T05 — One data layer (DONE)
+Plan:
+1. Build `js/store.js` implementing SPEC.md schema (`entries`, `accounts`, `goals`, `recurring`, `budgets`, `people`, `meta`) backed by IndexedDB (`kosh_db`) with an in-memory synchronous mirror so all existing screens read/write via `KoshStore` and `js/data.js` delegates to it.
+2. Migrate legacy `finance_tracker_data` & `finance_tracker_recurring` into IndexedDB once while keeping immutable backup copies (`finance_tracker_data_migration_backup`, `finance_tracker_recurring_migration_backup`) and filtering untouched sample entries.
+3. Add money rules helpers on `KoshStore` (paise integers, `expense`-only spending, calculated account balances, local `YYYY-MM-DD` dates, `formatINR`).
+4. Route `js/recurring.js` through `js/store.js` (remove direct `localStorage` access) and remove all 7 duplicate global function definitions across `js/*.js`.
+5. Add unit tests for schema migration, backup preservation, paise math, balance/spending rules, and a test asserting zero duplicate top-level functions and zero direct money `localStorage` writes outside `js/store.js`.
+Files changed: `js/store.js`, `js/data.js`, `js/recurring.js`, `js/analytics.js`, `js/router.js`, `js/sidebar.js`, `index.html`, `tests/unit/money.test.js`, `agent-kit/PROGRESS.md`.
+Proof: `npm test` → exit 0 (13/13 unit tests pass; 0 duplicate top-level functions; 0 direct money localStorage calls outside `js/store.js`; 1/1 Playwright e2e smoke test pass).
+Next: T06 (Edit and delete).
 
 ## Found along the way
 - Chart.js is loaded from CDN; blocking CDN causes `ReferenceError: Chart is not defined` (handled in T22 by self-hosting Chart.js).

@@ -18,19 +18,9 @@ function setupRecurringEventListeners() {
 }
 
 function loadRecurringTransactions() {
-    const saved = localStorage.getItem('finance_tracker_recurring');
-    if (saved) {
-        try {
-            recurringTransactions = JSON.parse(saved);
-        } catch (e) {
-            console.warn('Failed to load recurring transactions:', e);
-            recurringTransactions = [];
-        }
-    }
-}
-
-function saveRecurringTransactions() {
-    localStorage.setItem('finance_tracker_recurring', JSON.stringify(recurringTransactions));
+    recurringTransactions = typeof getRecurringTransactions === 'function'
+        ? getRecurringTransactions()
+        : [];
 }
 
 function renderRecurringList() {
