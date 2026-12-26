@@ -1,122 +1,31 @@
 // ========== MOCK DATA ==========
 
-// Helper to generate recent dates (relative to today)
-function _recentDate(daysAgo) {
-    const d = new Date();
-    d.setDate(d.getDate() - daysAgo);
-    return d.toISOString().split('T')[0];
-}
-
-const mockTransactions = [
-    {
-        id: 1,
-        name: 'Lunch at Cafe Coffee Day',
-        amount: 350,
-        category: 'food',
-        date: _recentDate(0),
-        time: '14:30',
-        type: 'expense'
-    },
-    {
-        id: 2,
-        name: 'Metro Card Recharge',
-        amount: 200,
-        category: 'transport',
-        date: _recentDate(0),
-        time: '09:15',
-        type: 'expense'
-    },
-    {
-        id: 3,
-        name: 'New Headphones',
-        amount: 2500,
-        category: 'shopping',
-        date: _recentDate(1),
-        time: '18:45',
-        type: 'expense'
-    },
-    {
-        id: 4,
-        name: 'Electricity Bill',
-        amount: 1800,
-        category: 'bills',
-        date: _recentDate(1),
-        time: '11:00',
-        type: 'expense'
-    },
-    {
-        id: 5,
-        name: 'Movie Tickets - Dune 2',
-        amount: 600,
-        category: 'entertainment',
-        date: _recentDate(2),
-        time: '20:00',
-        type: 'expense'
-    },
-    {
-        id: 6,
-        name: 'Weekly Groceries',
-        amount: 2400,
-        category: 'food',
-        date: _recentDate(2),
-        time: '17:30',
-        type: 'expense'
-    },
-    {
-        id: 7,
-        name: 'Spotify Premium',
-        amount: 119,
-        category: 'entertainment',
-        date: _recentDate(3),
-        time: '00:01',
-        type: 'expense'
-    },
-    {
-        id: 8,
-        name: 'Coffee with Friends',
-        amount: 450,
-        category: 'food',
-        date: _recentDate(3),
-        time: '10:30',
-        type: 'expense'
-    },
-    {
-        id: 9,
-        name: 'Monthly Savings Transfer',
-        amount: 5000,
-        category: 'savings',
-        date: _recentDate(4),
-        time: '12:00',
-        type: 'expense'
-    },
-    {
-        id: 10,
-        name: 'Uber to Office',
-        amount: 340,
-        category: 'transport',
-        date: _recentDate(4),
-        time: '22:15',
-        type: 'expense'
-    },
-    {
-        id: 11,
-        name: 'Dinner at Restaurant',
-        amount: 1200,
-        category: 'food',
-        date: _recentDate(5),
-        time: '20:00',
-        type: 'expense'
-    },
-    {
-        id: 12,
-        name: 'Internet Bill',
-        amount: 999,
-        category: 'bills',
-        date: _recentDate(6),
-        time: '10:00',
-        type: 'expense'
-    }
+// Exact fingerprints of legacy sample entries (used only to remove untouched mocks from old storage)
+const LEGACY_SAMPLE_FINGERPRINTS = [
+    { id: 1, name: 'Lunch at Cafe Coffee Day', amount: 350, category: 'food', time: '14:30', type: 'expense' },
+    { id: 2, name: 'Metro Card Recharge', amount: 200, category: 'transport', time: '09:15', type: 'expense' },
+    { id: 3, name: 'New Headphones', amount: 2500, category: 'shopping', time: '18:45', type: 'expense' },
+    { id: 4, name: 'Electricity Bill', amount: 1800, category: 'bills', time: '11:00', type: 'expense' },
+    { id: 5, name: 'Movie Tickets - Dune 2', amount: 600, category: 'entertainment', time: '20:00', type: 'expense' },
+    { id: 6, name: 'Weekly Groceries', amount: 2400, category: 'food', time: '17:30', type: 'expense' },
+    { id: 7, name: 'Spotify Premium', amount: 119, category: 'entertainment', time: '00:01', type: 'expense' },
+    { id: 8, name: 'Coffee with Friends', amount: 450, category: 'food', time: '10:30', type: 'expense' },
+    { id: 9, name: 'Monthly Savings Transfer', amount: 5000, category: 'savings', time: '12:00', type: 'expense' },
+    { id: 10, name: 'Uber to Office', amount: 340, category: 'transport', time: '22:15', type: 'expense' },
+    { id: 11, name: 'Dinner at Restaurant', amount: 1200, category: 'food', time: '20:00', type: 'expense' },
+    { id: 12, name: 'Internet Bill', amount: 999, category: 'bills', time: '10:00', type: 'expense' }
 ];
+
+function isUntouchedSampleEntry(tx) {
+    return LEGACY_SAMPLE_FINGERPRINTS.some(s =>
+        tx.id === s.id &&
+        tx.name === s.name &&
+        Number(tx.amount) === s.amount &&
+        tx.category === s.category &&
+        tx.time === s.time &&
+        (tx.type || 'expense') === s.type
+    );
+}
 
 // User's monthly budget
 const userBudget = {
@@ -166,21 +75,48 @@ function getSpendingForDate(transactions, date) {
 // ========== LOCAL STORAGE ==========
 
 const STORAGE_KEY = 'finance_tracker_data';
-const STORAGE_VERSION = '1.1';
+const STORAGE_VERSION = '1.2';
 
-// Initialize storage with mock data
+// Initialize storage empty and never wipe existing user data on version changes
 function initStorage() {
     const stored = localStorage.getItem(STORAGE_KEY);
     
-    // Reset if no data or version mismatch (stale mock data)
-    if (!stored || JSON.parse(stored).version !== STORAGE_VERSION) {
+    if (!stored) {
         const initialData = {
             version: STORAGE_VERSION,
-            transactions: mockTransactions,
-            budget: userBudget,
+            transactions: [],
+            budget: { ...userBudget },
             lastUpdated: new Date().toISOString()
         };
         localStorage.setItem(STORAGE_KEY, JSON.stringify(initialData));
+        return;
+    }
+
+    let parsed;
+    try {
+        parsed = JSON.parse(stored);
+    } catch (err) {
+        // Never silently overwrite unreadable data; keep raw backup and start clean in memory only if needed
+        localStorage.setItem(STORAGE_KEY + '_corrupt_backup', stored);
+        return;
+    }
+
+    const txList = Array.isArray(parsed.transactions) ? parsed.transactions : [];
+    const cleanedTx = txList.filter(tx => !isUntouchedSampleEntry(tx));
+    const removedSamples = cleanedTx.length !== txList.length;
+
+    if (removedSamples || parsed.version !== STORAGE_VERSION || !parsed.budget) {
+        if (removedSamples) {
+            localStorage.setItem(STORAGE_KEY + '_pre_cleanup_backup', stored);
+        }
+        const upgraded = {
+            ...parsed,
+            version: STORAGE_VERSION,
+            transactions: cleanedTx,
+            budget: parsed.budget || { ...userBudget },
+            lastUpdated: new Date().toISOString()
+        };
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(upgraded));
     }
 }
 

@@ -133,3 +133,29 @@ test('entry dated 400 days ago survives 3 reloads', () => {
     assert.equal(found.amount, 450);
   }
 });
+
+test('new user starts with 0 entries', () => {
+  const ctx = loadAppScripts(['js/utils.js', 'js/data.js']);
+  assert.equal(ctx.getTransactions().length, 0);
+});
+
+test('upgrade removes untouched sample entries and keeps real entries across version change', () => {
+  const storage = createMockLocalStorage();
+  storage.setItem('finance_tracker_data', JSON.stringify({
+    version: '1.0',
+    budget: { total: 20000, needs: 10000, wants: 6000, savings: 4000 },
+    transactions: [
+      { id: 1, name: 'Lunch at Cafe Coffee Day', amount: 350, category: 'food', date: '2026-12-20', time: '14:30', type: 'expense' },
+      { id: 2, name: 'Lunch at Cafe Coffee Day', amount: 350, category: 'food', date: '2026-12-20', time: '14:30', type: 'expense' }, // edited id -> keep
+      { id: 1700000001, name: 'Real Groceries', amount: 820, category: 'food', date: '2026-01-10', time: '19:00', type: 'expense' }
+    ]
+  }));
+
+  const ctx = loadAppScripts(['js/utils.js', 'js/data.js'], storage);
+  const txs = ctx.getTransactions();
+  assert.equal(txs.length, 2);
+  assert.ok(txs.some(t => t.name === 'Real Groceries' && t.amount === 820));
+  assert.ok(!txs.some(t => t.id === 1));
+  assert.equal(ctx.getBudget().total, 20000);
+  assert.ok(storage.getItem('finance_tracker_data_pre_cleanup_backup'), 'Expected backup before removing sample entries');
+});

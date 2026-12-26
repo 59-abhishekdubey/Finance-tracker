@@ -6,7 +6,7 @@ Status: TODO, IN-PROGRESS, DONE, BLOCKED, NEEDS-ME
 |---|---|---|
 | T01 | Test safety net | DONE |
 | T02 | Stop deleting history | DONE |
-| T03 | Remove fake data | IN-PROGRESS |
+| T03 | Remove fake data | DONE |
 | T04 | Correct dates | TODO |
 | T05 | One data layer | TODO |
 | T06 | Edit and delete | TODO |
@@ -53,12 +53,15 @@ Files changed: `js/data.js`, `tests/unit/money.test.js`, `agent-kit/PROGRESS.md`
 Proof: `npm test` → exit 0 (6/6 unit tests pass including 400-day entry surviving 3 reloads; 1/1 Playwright e2e smoke test pass).
 Next: T03 (Remove fake data).
 
-### T03 — Remove fake data (IN-PROGRESS)
+### T03 — Remove fake data (DONE)
 Plan:
 1. Start new users with `transactions: []` in `js/data.js`.
 2. Never overwrite/reset existing stored data on version change; upgrade in place.
 3. Strip untouched sample entries (matching exact seeded `id` 1..12, `name`, `amount`, `category`, `time`) from existing storage while preserving real user entries.
 4. Update/add unit tests proving a new user starts with 0 entries and real entries survive version upgrade while sample entries are removed.
+Files changed: `js/data.js`, `tests/unit/money.test.js`, `agent-kit/PROGRESS.md`.
+Proof: `npm test` → exit 0 (8/8 unit tests pass including empty start and upgrade preserving real entries while removing untouched samples and keeping backup; 1/1 Playwright e2e smoke test pass).
+Next: T04 (Correct dates).
 
 ## Found along the way
 - Chart.js is loaded from CDN; blocking CDN causes `ReferenceError: Chart is not defined` (handled in T22 by self-hosting Chart.js).
