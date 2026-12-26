@@ -15,10 +15,14 @@ function renderModernDashboard() {
         const headerSection = createDashboardHeader();
         container.appendChild(headerSection);
         
-        // Get data safely with fallbacks
+        // Get data safely with fallbacks (strictly current calendar month for monthly totals)
         const transactions = getTransactions?.() ?? [];
         const budget = getBudget?.() ?? { total: 15000, needs: 7500, wants: 4500, savings: 3000 };
-        const spent = calculateSpent?.(transactions) ?? { total: 0, needs: 0, wants: 0, savings: 0 };
+        const currentMonthKey = typeof KoshStore !== 'undefined'
+            ? KoshStore.monthKey(0)
+            : getToday().slice(0, 7);
+        const monthTransactions = transactions.filter(t => String(t.date || '').startsWith(currentMonthKey));
+        const spent = calculateSpent?.(monthTransactions) ?? { total: 0, needs: 0, wants: 0, savings: 0 };
         
         const grid = document.createElement('div');
         grid.className = 'dashboard-grid stagger-children';

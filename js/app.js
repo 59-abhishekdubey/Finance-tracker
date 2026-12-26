@@ -1356,7 +1356,7 @@ function renderAnalyticsScreen() {
     }
     
     // Budget Health Score
-    const healthScore = calculateHealthScore(transactions, budget);
+    const healthScore = calculateHealthScore(spent, budget);
     const healthInfo = getHealthScoreLabel(healthScore);
     const healthCard = createHealthScore(healthScore, healthInfo.label, healthInfo.emoji, healthInfo.color);
     container.appendChild(healthCard);

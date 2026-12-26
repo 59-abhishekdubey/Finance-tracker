@@ -1,25 +1,19 @@
 // ========== ANALYTICS PAGE - COMPLETE WORKING VERSION ==========
 
-// Calculate budget health score (0-100)
+// Calculate budget health score (0-100) using the Kosh formula
 function calculateHealthScore(spent, budget) {
-    if (!spent || !budget) return 50;
-    
+    if (!spent || !budget) return 100;
+
     let score = 100;
-    
-    const needsPercent = budget.needs > 0 ? (spent.needs / budget.needs) * 100 : 0;
-    const wantsPercent = budget.wants > 0 ? (spent.wants / budget.wants) * 100 : 0;
-    const savingsPercent = budget.savings > 0 ? (spent.savings / budget.savings) * 100 : 0;
-    
-    if (needsPercent > 100) score -= (needsPercent - 100) * 0.5;
-    else if (needsPercent > 90) score -= (needsPercent - 90) * 0.2;
-    
-    if (wantsPercent > 100) score -= (wantsPercent - 100) * 0.3;
-    else if (wantsPercent > 90) score -= (wantsPercent - 90) * 0.1;
-    
-    if (savingsPercent < 50) score -= (50 - savingsPercent) * 0.2;
-    if (savingsPercent >= 100) score += 10;
-    
-    return Math.max(0, Math.min(100, Math.round(score)));
+    ['needs', 'wants'].forEach(key => {
+        const cap = Math.max(1, Number(budget[key]) || 1);
+        const over = ((Number(spent[key]) || 0) / cap - 1) * 100;
+        if (over > 0) score -= Math.min(40, over);
+    });
+    const sb = Math.max(1, Number(budget.savings) || 1);
+    score -= Math.max(0, 1 - (Number(spent.savings) || 0) / sb) * 20;
+
+    return Math.max(0, Math.round(score));
 }
 
 // Get health score label
