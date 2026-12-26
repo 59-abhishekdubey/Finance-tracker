@@ -1,0 +1,113 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+
+function createMockLocalStorage() {
+  const map = new Map();
+  return {
+    getItem(k) { return map.has(k) ? map.get(k) : null; },
+    setItem(k, v) { map.set(k, String(v)); },
+    removeItem(k) { map.delete(k); },
+    clear() { map.clear(); },
+    key(i) { return [...map.keys()][i] ?? null; },
+    get length() { return map.size; }
+  };
+}
+
+function loadAppScripts(files = ['js/utils.js', 'js/data.js']) {
+  const localStorage = createMockLocalStorage();
+  const context = {
+    console: { log() {}, warn() {}, error() {} },
+    localStorage,
+    Date,
+    Math,
+    Number,
+    String,
+    Array,
+    Object,
+    JSON,
+    Set,
+    Map,
+    RegExp,
+    parseFloat,
+    parseInt,
+    isNaN,
+    URLSearchParams,
+    document: {
+      addEventListener() {},
+      querySelector() { return null; },
+      querySelectorAll() { return []; }
+    },
+    window: {},
+    globalThis: null
+  };
+  context.globalThis = context;
+  vm.createContext(context);
+
+  const root = path.resolve(__dirname, '../..');
+  for (const rel of files) {
+    const code = fs.readFileSync(path.join(root, rel), 'utf8');
+    vm.runInContext(code, context, { filename: rel });
+  }
+  return context;
+}
+
+test('formatCurrency formats INR with Indian digit grouping', () => {
+  const ctx = loadAppScripts(['js/utils.js']);
+  assert.equal(ctx.formatCurrency(0), '₹0');
+  assert.equal(ctx.formatCurrency(1250), '₹1,250');
+  assert.equal(ctx.formatCurrency(125000), '₹1,25,000');
+  assert.equal(ctx.formatCurrency(1500000), '₹15,00,000');
+  assert.equal(ctx.formatCurrency(undefined), '₹0');
+  assert.equal(ctx.formatCurrency(null), '₹0');
+  assert.equal(ctx.formatCurrency(NaN), '₹0');
+});
+
+test('calculatePercentage handles zero total safely', () => {
+  const ctx = loadAppScripts(['js/utils.js']);
+  assert.equal(ctx.calculatePercentage(50, 0), 0);
+  assert.equal(ctx.calculatePercentage(25, 100), 25);
+  assert.equal(ctx.calculatePercentage(1, 3), 33);
+});
+
+test('getCategoryType classifies needs, wants, and savings', () => {
+  const ctx = loadAppScripts(['js/utils.js']);
+  assert.equal(ctx.getCategoryType('food'), 'needs');
+  assert.equal(ctx.getCategoryType('bills'), 'needs');
+  assert.equal(ctx.getCategoryType('transport'), 'needs');
+  assert.equal(ctx.getCategoryType('shopping'), 'wants');
+  assert.equal(ctx.getCategoryType('entertainment'), 'wants');
+  assert.equal(ctx.getCategoryType('savings'), 'savings');
+});
+
+test('addTransaction and deleteTransaction persist in storage', () => {
+  const ctx = loadAppScripts(['js/utils.js', 'js/data.js']);
+  const before = ctx.getTransactions().length;
+  const created = ctx.addTransaction({
+    name: 'Tea',
+    amount: 30,
+    category: 'food',
+    date: ctx.getToday()
+  });
+  assert.equal(ctx.getTransactions().length, before + 1);
+  assert.equal(created.amount, 30);
+  ctx.deleteTransaction(created.id);
+  assert.equal(ctx.getTransactions().length, before);
+});
+
+test('getSpendingByCategory sums expense entries only', () => {
+  const ctx = loadAppScripts(['js/utils.js']);
+  const result = ctx.getSpendingByCategory([
+    { type: 'expense', category: 'food', amount: 200 },
+    { type: 'expense', category: 'food', amount: 150 },
+    { type: 'income', category: 'salary', amount: 10000 },
+    { type: 'expense', category: 'transport', amount: 100 }
+  ]);
+  assert.equal(result.length, 2);
+  assert.equal(result[0].category, 'food');
+  assert.equal(result[0].amount, 350);
+  assert.equal(result[1].category, 'transport');
+  assert.equal(result[1].amount, 100);
+});

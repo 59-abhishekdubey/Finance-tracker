@@ -1,0 +1,49 @@
+# Progress
+
+Status: TODO, IN-PROGRESS, DONE, BLOCKED, NEEDS-ME
+
+| Task | Name | Status |
+|---|---|---|
+| T01 | Test safety net | DONE |
+| T02 | Stop deleting history | TODO |
+| T03 | Remove fake data | TODO |
+| T04 | Correct dates | TODO |
+| T05 | One data layer | TODO |
+| T06 | Edit and delete | TODO |
+| T07 | Recurring payments | TODO |
+| T08 | Monthly totals and health score | TODO |
+| T09 | New phone layout | TODO |
+| T10 | Quick entry | TODO |
+| T11 | Accounts and transfers | TODO |
+| T12 | Savings, investments, goals | TODO |
+| T13 | Lent and borrowed | TODO |
+| T14 | Cloud sync | TODO |
+| T15 | Backup and restore | TODO |
+| T16 | Statement import | TODO |
+| T17 | Monthly review | TODO |
+| T18 | Year view | TODO |
+| T19 | PDF report | TODO |
+| T20 | Saving and SIP guide | TODO |
+| T21 | Advisor | TODO |
+| T22 | Install, offline, updates | TODO |
+| T23 | Cleanup | TODO |
+| T24 | Security | TODO |
+| T25 | Fix deployment | TODO |
+| T26 | Final check | TODO |
+
+## Log
+<!-- One entry per task: plan, files changed, proof, next -->
+
+### T01 — Test safety net (DONE)
+Plan:
+1. Install `@playwright/test` as a devDependency (using installed Chrome channel to avoid huge downloads).
+2. Add `tests/unit/money.test.js` using Node's built-in `node:test` covering data/money logic (spending rules, balance math, Indian rupee formatting, local date handling).
+3. Add `tests/e2e/smoke.spec.js` running at 390x844 with timezone `Asia/Kolkata`, mocking backend `/api/*` responses, and opening every screen with zero console errors.
+4. Wire `npm test` (unit + e2e) and `npm run test:unit` / `npm run test:e2e` in `package.json`.
+Files changed: `package.json`, `package-lock.json`, `playwright.config.js`, `tests/unit/money.test.js`, `tests/e2e/smoke.spec.js`, `agent-kit/design/kosh.html`, `agent-kit/PROGRESS.md`.
+Proof: `npm test` → exit 0 (5/5 unit tests pass, 1/1 Playwright e2e test pass opening landing, login, register, home, stats, analytics, income, reports, recurring, ai, settings, profile with 0 console/page errors at 390x844 Asia/Kolkata).
+Next: T02 (Stop deleting history).
+
+## Found along the way
+- Chart.js is loaded from CDN; blocking CDN causes `ReferenceError: Chart is not defined` (handled in T22 by self-hosting Chart.js).
+- Uncommitted backend in-memory fallback (`backend/config/db.js`, `backend/config/memoryStore.js`, controllers) existed before upgrade branch started; kept untouched for local no-DB dev.
