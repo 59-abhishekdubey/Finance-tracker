@@ -6,7 +6,7 @@
   --card-hover:#FCFBFA;
   --ink:#141B17;
   --ink-secondary:#3D4A42;
-  --mute:#68746C;
+  --mute:#5A665E;
   --line:rgba(20,27,23,0.08);
   --line-strong:rgba(20,27,23,0.14);
   --brand:#134E3A;
@@ -297,7 +297,7 @@ nav button.add-btn span.lbl{display:none}
 .tx-amt{font-size:14.5px;font-weight:700;white-space:nowrap}
 .tx-acts{display:flex;gap:2px}
 .tx-act{
-  width:28px;height:28px;border-radius:8px;border:0;background:transparent;
+  width:32px;height:32px;border-radius:8px;border:0;background:transparent;
   color:var(--mute);cursor:pointer;display:flex;align-items:center;justify-content:center;
   transition:background 140ms,color 140ms;
 }
@@ -389,8 +389,8 @@ input:focus,select:focus,textarea:focus{
 .search-wrap svg{position:absolute;left:13px;top:50%;transform:translateY(-50%);color:var(--mute);pointer-events:none}
 .search-wrap input{padding-left:38px;padding-right:34px;border-radius:var(--r-pill);background:var(--card)}
 .search-clear{
-  position:absolute;right:8px;top:50%;transform:translateY(-50%);
-  width:24px;height:24px;border:0;border-radius:50%;background:var(--bg-subtle);
+  position:absolute;right:6px;top:50%;transform:translateY(-50%);
+  width:28px;height:28px;border:0;border-radius:50%;background:var(--bg-subtle);
   color:var(--mute);cursor:pointer;display:flex;align-items:center;justify-content:center;
 }
 
@@ -534,6 +534,12 @@ tr:last-child td{border-bottom:0}
 #toast button{
   border:0;background:rgba(255,255,255,0.16);color:inherit;
   font-size:12px;font-weight:700;padding:4px 10px;border-radius:var(--r-pill);cursor:pointer;
+}
+
+/* Accessible keyboard focus ring */
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{
+  outline:2px solid var(--brand);
+  outline-offset:2px;
 }
 
 /* Modal */

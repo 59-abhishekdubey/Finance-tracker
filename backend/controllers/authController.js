@@ -7,6 +7,9 @@ const { store, createId } = require('../config/memoryStore');
 
 // Generate JWT Token
 const generateToken = (userId) => {
+    if (!process.env.JWT_SECRET) {
+        throw new Error('JWT_SECRET environment variable is not configured');
+    }
     return jwt.sign(
         { userId },
         process.env.JWT_SECRET,
@@ -19,13 +22,27 @@ const generateToken = (userId) => {
 // @access  Public
 exports.register = async (req, res) => {
     try {
-        const { name, email, password } = req.body;
+        const name = String(req.body?.name || '').trim().slice(0, 80);
+        const email = String(req.body?.email || '').trim().toLowerCase();
+        const password = String(req.body?.password || '');
 
         // Validation
         if (!name || !email || !password) {
             return res.status(400).json({
                 success: false,
                 error: 'Please provide name, email, and password'
+            });
+        }
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+            return res.status(400).json({
+                success: false,
+                error: 'Please provide a valid email address'
+            });
+        }
+        if (password.length < 6) {
+            return res.status(400).json({
+                success: false,
+                error: 'Password must be at least 6 characters'
             });
         }
 
@@ -130,7 +147,8 @@ exports.register = async (req, res) => {
 // @access  Public
 exports.login = async (req, res) => {
     try {
-        const { email, password } = req.body;
+        const email = String(req.body?.email || '').trim().toLowerCase();
+        const password = String(req.body?.password || '');
 
         // Validation
         if (!email || !password) {
@@ -222,6 +240,13 @@ exports.getMe = async (req, res) => {
         const user = isDBConnected()
             ? await User.findById(req.userId)
             : store.users.get(req.userId);
+
+        if (!user) {
+            return res.status(404).json({
+                success: false,
+                error: 'User not found'
+            });
+        }
 
         res.json({
             success: true,

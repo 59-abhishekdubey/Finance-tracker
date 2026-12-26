@@ -7,6 +7,15 @@
     const THEME_KEY = 'finance_tracker_theme';
     const LAST_ACC_KEY = 'finance_tracker_last_account';
     const LAST_CAT_KEY = 'finance_tracker_last_category';
+    const TOUR_DONE_KEY = 'finance_tracker_tour_done';
+
+    const TOUR_STEPS = [
+        { title: 'Welcome to Finance Tracker', body: 'Your total liquid balance, monthly surplus, and account split (Bank, UPI, Cash) live on Home. Everything stays local-first on your device and syncs when signed in.' },
+        { title: 'Quick Add (+ or A key)', body: 'Tap the + button (or press A on desktop) to log expenses, income, savings, or investments in two taps. Your last account and category are preselected.' },
+        { title: 'History & Search', body: 'Filter by type, search notes, categories, or accounts, and see day totals including saved and invested amounts. Edit or delete any entry with Undo.' },
+        { title: 'Review & Reports', body: 'Switch between Monthly and 12 Months for cashflow charts, daily spending, category donut, insights, and clean PDF or CSV reports.' },
+        { title: 'More Tools & Backups', body: 'Manage accounts & transfers, savings goals, lent & borrowed balances, recurring bills, SIP guide, advisor, CSV import, JSON backups, and theme from More.' }
+    ];
 
     // One-time rename migration from previous working-name localStorage keys
     (function migrateRenamedUiKeys() {
@@ -123,11 +132,11 @@
     function entriesToCsv(entries) {
         const header = 'date,type,category,account,to_account,amount,note';
         const rows = entries.map(e => [
-            e.date,
-            e.type,
-            e.category,
-            getAccountName(e.accountId),
-            e.toAccountId ? getAccountName(e.toAccountId) : '',
+            escapeCsvCell(e.date),
+            escapeCsvCell(e.type),
+            escapeCsvCell(e.category),
+            escapeCsvCell(getAccountName(e.accountId)),
+            escapeCsvCell(e.toAccountId ? getAccountName(e.toAccountId) : ''),
             (e.amountPaise / 100).toFixed(2),
             escapeCsvCell(e.note || '')
         ].join(','));
@@ -254,6 +263,39 @@
         $('#m-cancel').onclick = closeModal;
         $('#m-ok').onclick = () => { closeModal(); onConfirm(); };
         root.onclick = e => { if (e.target === root) closeModal(); };
+    }
+
+    let tourStep = 0;
+    function markTourDone() {
+        try { localStorage.setItem(TOUR_DONE_KEY, 'true'); } catch (e) { /* ignore */ }
+    }
+
+    function openTour(step = 0) {
+        const root = $('#modal-root');
+        if (!root) return;
+        tourStep = Math.max(0, Math.min(TOUR_STEPS.length - 1, step));
+        const item = TOUR_STEPS[tourStep];
+        const isLast = tourStep === TOUR_STEPS.length - 1;
+        root.innerHTML = `<div class="modal-card" id="tour-modal">
+            <div class="small mute" style="margin-bottom:6px">Step ${tourStep + 1} of ${TOUR_STEPS.length}</div>
+            <h3>${esc(item.title)}</h3>
+            <p>${esc(item.body)}</p>
+            <div class="modal-actions" style="justify-content:space-between">
+                <button class="btn btn-ghost btn-sm" id="tour-skip" type="button">Skip</button>
+                <div style="display:flex;gap:8px">
+                    ${tourStep > 0 ? '<button class="btn btn-sm" id="tour-prev" type="button">Back</button>' : ''}
+                    <button class="btn btn-primary btn-sm" style="width:auto" id="tour-next" type="button">${isLast ? 'Done' : 'Next'}</button>
+                </div>
+            </div>
+        </div>`;
+        root.classList.add('open');
+        $('#tour-skip').onclick = () => { markTourDone(); closeModal(); };
+        if ($('#tour-prev')) $('#tour-prev').onclick = () => openTour(tourStep - 1);
+        $('#tour-next').onclick = () => {
+            if (isLast) { markTourDone(); closeModal(); }
+            else openTour(tourStep + 1);
+        };
+        root.onclick = e => { if (e.target === root) { markTourDone(); closeModal(); } };
     }
 
     // ----- Shared UI Components -----
@@ -1031,6 +1073,7 @@
                     <div class="lrow"><span>Restore backup</span><label class="btn btn-sm" for="restore-file" style="cursor:pointer">${ico('upload', 13)} Restore<input type="file" id="restore-file" accept=".json" style="display:none"></label></div>
                     <div class="lrow"><span>All entries</span><button class="btn btn-sm" type="button" data-a="csv">${ico('download', 13)} CSV</button></div>
                     <div class="lrow"><span>Appearance</span><button class="btn btn-sm" type="button" data-a="theme">${isDark() ? ico('sun', 13) + ' Light' : ico('moon', 13) + ' Dark'}</button></div>
+                    <div class="lrow"><span>Walkthrough</span><button class="btn btn-sm" type="button" data-a="tour">? Take tour</button></div>
                     ${loggedIn ? `<div class="lrow"><span>Account</span><button class="btn btn-sm btn-danger" type="button" data-a="logout">${ico('logout', 13)} Log out</button></div>` : ''}
                     ${previewHtml}
                 </section>
@@ -1294,6 +1337,9 @@
                 state.q = '';
             } else if (a === 'theme') {
                 toggleTheme();
+            } else if (a === 'tour') {
+                openTour(0);
+                return;
             } else if (a === 'sw-reload') {
                 if (global.__ftWaitingSW) global.__ftWaitingSW.postMessage({ type: 'SKIP_WAITING' });
                 return;
@@ -1686,7 +1732,8 @@
             if (e.target.id === 'csv-file' && e.target.files?.[0]) {
                 const file = e.target.files[0];
                 file.text().then(txt => {
-                    const lines = txt.trim().split(/\r?\n/).filter(Boolean);
+                    const cleaned = txt.replace(/^\uFEFF/, '');
+                    const lines = cleaned.trim().split(/\r?\n/).filter(Boolean);
                     if (lines.length < 2) return toast('CSV has no data rows');
                     const headers = parseCsvLine(lines[0]);
                     const rawRows = lines.slice(1).map(parseCsvLine);
@@ -1722,13 +1769,23 @@
                         if (!snapshot || !Array.isArray(snapshot.entries)) {
                             return toast('Invalid backup file');
                         }
+                        const validEntries = snapshot.entries.filter(en =>
+                            en && en.id &&
+                            S().VALID_TYPES.has(en.type) &&
+                            Number.isFinite(Number(en.amountPaise)) && Number(en.amountPaise) >= 0 &&
+                            /^\d{4}-\d{2}-\d{2}$/.test(String(en.date || ''))
+                        );
+                        if (snapshot.entries.length > 0 && validEntries.length === 0) {
+                            return toast('Backup contains no valid entries');
+                        }
+                        const safeSnap = { ...snapshot, entries: validEntries };
                         state.restorePreview = {
-                            snapshot,
+                            snapshot: safeSnap,
                             counts: {
-                                entries: snapshot.entries.length,
-                                accounts: (snapshot.accounts || []).length,
-                                goals: (snapshot.goals || []).length,
-                                recurring: (snapshot.recurring || []).length
+                                entries: validEntries.length,
+                                accounts: Array.isArray(snapshot.accounts) ? snapshot.accounts.length : 0,
+                                goals: Array.isArray(snapshot.goals) ? snapshot.goals.length : 0,
+                                recurring: Array.isArray(snapshot.recurring) ? snapshot.recurring.length : 0
                             }
                         };
                         render();
@@ -1740,7 +1797,10 @@
         });
 
         document.addEventListener('keydown', e => {
-            if (e.key === 'Escape') closeModal();
+            if (e.key === 'Escape') {
+                if ($('#tour-modal')) markTourDone();
+                closeModal();
+            }
             if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName)) return;
             if (e.key.toLowerCase() === 'a' && typeof global.isLoggedIn === 'function' && global.isLoggedIn()) {
                 state.tab = 'add';
@@ -1766,6 +1826,12 @@
             global.processDueRecurring();
         }
         render();
+        // Auto-show lightweight walkthrough once for signed-in first-time users
+        try {
+            if (typeof global.isLoggedIn === 'function' && global.isLoggedIn() && !localStorage.getItem(TOUR_DONE_KEY)) {
+                openTour(0);
+            }
+        } catch (e) { /* ignore */ }
         // Register service worker (enabled by T22)
         if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
             const hadController = Boolean(navigator.serviceWorker.controller);
@@ -1797,6 +1863,7 @@
         render,
         toast,
         boot,
+        openTour,
         computeSip,
         escapeCsvCell,
         entriesToCsv,

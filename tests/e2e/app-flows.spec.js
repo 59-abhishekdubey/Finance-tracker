@@ -18,6 +18,7 @@ async function setupAuthedPage(page) {
   });
   await page.addInitScript(() => {
     localStorage.setItem('finance_tracker_token', 'fake-token');
+    localStorage.setItem('finance_tracker_tour_done', 'true');
     localStorage.setItem('finance_tracker_user', JSON.stringify({
       id: 'u1', name: 'Owner', email: 'owner@example.com'
     }));
@@ -169,4 +170,69 @@ test('T16: Importing the same CSV file twice adds nothing the second time', asyn
   await expect(page.locator('[data-a="csv-import-confirm"]')).toContainText('Import selected (0)');
   await page.click('[data-a="csv-import-confirm"]');
   expect(await page.evaluate(() => FinanceStore.listEntries().length)).toBe(2);
+});
+
+test('Phase 1-3 Audit: CSP headers, multi-viewport responsiveness (1440/1280/820/768/375), onboarding tour, and corrupt restore rejection', async ({ page }) => {
+  const cspViolations = [];
+  page.on('console', msg => {
+    if (/content security policy|refused to/i.test(msg.text())) cspViolations.push(msg.text());
+  });
+  await page.route('**/api/**', route => route.fulfill({
+    status: 200, contentType: 'application/json', body: JSON.stringify({ success: true })
+  }));
+  await page.addInitScript(() => {
+    localStorage.setItem('finance_tracker_token', 'fake-token');
+    localStorage.setItem('finance_tracker_user', JSON.stringify({ id: 'u1', name: 'Owner', email: 'owner@example.com' }));
+  });
+
+  const resp = await page.goto('/');
+  const headers = resp.headers();
+  expect(headers['x-content-type-options']).toBe('nosniff');
+  expect(headers['x-frame-options']).toBe('DENY');
+  expect(headers['strict-transport-security']).toContain('max-age=63072000');
+  expect(headers['referrer-policy']).toBe('strict-origin-when-cross-origin');
+  expect(headers['content-security-policy']).toContain("frame-ancestors 'none'");
+  expect(headers['content-security-policy']).not.toMatch(/script-src[^;]*unsafe-inline/);
+
+  // Onboarding tour auto-shows once for new signed-in user
+  await expect(page.locator('#tour-modal')).toBeVisible();
+  await page.click('#tour-next');
+  await expect(page.locator('#tour-modal')).toContainText('Step 2 of 5');
+  await page.click('#tour-skip');
+  await expect(page.locator('#tour-modal')).toBeHidden();
+  await page.reload();
+  await expect(page.locator('#tour-modal')).toBeHidden();
+
+  // Replay tour from Settings
+  await page.evaluate(() => FinanceUI.navigate('more', 'settings'));
+  await page.click('[data-a="tour"]');
+  await expect(page.locator('#tour-modal')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#tour-modal')).toBeHidden();
+
+  // Multi-viewport overflow audit (1440, 1280, 820, 768, 375)
+  for (const vp of [
+    { width: 1440, height: 900 },
+    { width: 1280, height: 800 },
+    { width: 820, height: 1180 },
+    { width: 768, height: 1024 },
+    { width: 375, height: 812 }
+  ]) {
+    await page.setViewportSize(vp);
+    await page.evaluate(() => FinanceUI.navigate('home'));
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);
+    expect(overflow, `Overflow at ${vp.width}x${vp.height}`).toBe(false);
+  }
+
+  // Corrupt JSON restore must fail gracefully without crashing
+  await page.evaluate(() => FinanceUI.navigate('more', 'settings'));
+  await page.setInputFiles('#restore-file', {
+    name: 'bad.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from('{not-valid-json')
+  });
+  await expect(page.locator('#toast')).toContainText('Could not read JSON backup');
+
+  // Verify zero CSP violations across entire session
+  expect(cspViolations, `CSP violations: ${cspViolations.join('\n')}`).toEqual([]);
 });

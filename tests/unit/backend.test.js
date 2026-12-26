@@ -66,6 +66,7 @@ test('T20: SIP calculator formula matches annuity-due compounding', () => {
     navigator: { onLine: false },
     document: { readyState: 'loading', addEventListener() {}, querySelector: () => null },
     addEventListener() {},
+    FinanceStore: { listAccounts: () => [{ id: 'acc_bank', name: '=Bank' }] },
     window: {},
     globalThis: null
   };
@@ -77,11 +78,23 @@ test('T20: SIP calculator formula matches annuity-due compounding', () => {
   assert.equal(Math.round(r.fv), 82486); // monthly annuity-due at 1%/mo for 60 months
   assert.equal(Math.round(r.gain), 22486);
 
-  // CSV formula escaping (T15)
+  // CSV formula escaping (T15) on all text fields
   assert.equal(ctx.FinanceUI.escapeCsvCell('=SUM(A1)'), `"'=SUM(A1)"`);
   assert.equal(ctx.FinanceUI.escapeCsvCell('+123'), `"'+123"`);
   assert.equal(ctx.FinanceUI.escapeCsvCell('-cmd'), `"'-cmd"`);
   assert.equal(ctx.FinanceUI.escapeCsvCell('@evil'), `"'@evil"`);
+  const csvOut = ctx.FinanceUI.entriesToCsv([{
+    date: '2026-12-26',
+    type: 'expense',
+    category: '=HYPERLINK("http://x")',
+    accountId: 'acc_bank',
+    toAccountId: null,
+    amountPaise: 12300,
+    note: '+SUM(1,2)'
+  }]);
+  assert.match(csvOut, /"'=HYPERLINK/);
+  assert.match(csvOut, /"'=Bank"/);
+  assert.match(csvOut, /"'\+SUM\(1,2\)"/);
 });
 
 test('renamed UI localStorage keys migrate existing user preferences without data loss', () => {
@@ -103,6 +116,7 @@ test('renamed UI localStorage keys migrate existing user preferences without dat
     navigator: { onLine: false },
     document: { readyState: 'loading', addEventListener() {}, querySelector: () => null },
     addEventListener() {},
+    FinanceStore: { listAccounts: () => [{ id: 'acc_bank', name: '=Bank' }] },
     window: {},
     globalThis: null
   };

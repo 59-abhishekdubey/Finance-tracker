@@ -14,6 +14,32 @@ const syncRoutes = require('./backend/routes/sync');
 
 const app = express();
 app.disable('x-powered-by');
+app.set('trust proxy', 1);
+
+// Security headers (mirror vercel.json for local/Node hosting)
+const CSP_HEADER = [
+    "default-src 'self'",
+    "script-src 'self'",
+    "style-src 'self' 'unsafe-inline'",
+    "img-src 'self' data: blob:",
+    "font-src 'self'",
+    "connect-src 'self'",
+    "worker-src 'self'",
+    "manifest-src 'self'",
+    "object-src 'none'",
+    "base-uri 'self'",
+    "frame-ancestors 'none'"
+].join('; ');
+
+app.use((req, res, next) => {
+    res.setHeader('Strict-Transport-Security', 'max-age=63072000; includeSubDomains; preload');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('X-Frame-Options', 'DENY');
+    res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+    res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+    res.setHeader('Content-Security-Policy', CSP_HEADER);
+    next();
+});
 
 // Connect to MongoDB (gracefully runs in-memory if unreachable)
 connectDB();

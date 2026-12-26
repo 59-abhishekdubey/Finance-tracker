@@ -59,7 +59,17 @@
                 const [y, m] = mk.split('-').map(Number);
                 return new Date(y, m - 1, 15).toLocaleDateString('en-IN', { month: 'short' });
             });
-            const summaries = ks.map(k => S.calculateMonthlySummary(S.monthKey(k)));
+            const keys = ks.map(k => S.monthKey(k));
+            const buckets = new Map(keys.map(mk => [mk, { incomePaise: 0, spentPaise: 0, totalSavedPaise: 0 }]));
+            for (const e of S.listEntries()) {
+                const mk = String(e.date || '').slice(0, 7);
+                const b = buckets.get(mk);
+                if (!b) continue;
+                if (e.type === 'income') b.incomePaise += e.amountPaise;
+                else if (e.type === 'expense') b.spentPaise += e.amountPaise;
+                else if (e.type === 'save' || e.type === 'invest') b.totalSavedPaise += e.amountPaise;
+            }
+            const summaries = keys.map(mk => buckets.get(mk));
 
             activeCharts.push(new global.Chart(trendEl, {
                 type: 'bar',

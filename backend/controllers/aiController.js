@@ -121,11 +121,14 @@ exports.chat = async (req, res) => {
         `Summary numbers for ${safeSummary.month || 'this month'}: Income ${fmtINR(safeSummary.income)}, Spent ${fmtINR(safeSummary.spent)}, Saved ${fmtINR(safeSummary.saved)}, Needs budget ${fmtINR(safeSummary.needsBudget)}, Wants budget ${fmtINR(safeSummary.wantsBudget)}, Savings target ${fmtINR(safeSummary.savingsBudget)}, Health ${safeSummary.healthScore}/100.`
     ].join('\n');
 
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 10000);
     try {
         let replyText = '';
         if (config.provider === 'anthropic') {
             const response = await fetch('https://api.anthropic.com/v1/messages', {
                 method: 'POST',
+                signal: controller.signal,
                 headers: {
                     'Content-Type': 'application/json',
                     'x-api-key': config.key,
@@ -144,6 +147,7 @@ exports.chat = async (req, res) => {
         } else {
             const response = await fetch('https://api.openai.com/v1/chat/completions', {
                 method: 'POST',
+                signal: controller.signal,
                 headers: {
                     'Content-Type': 'application/json',
                     Authorization: `Bearer ${config.key}`
@@ -172,6 +176,8 @@ exports.chat = async (req, res) => {
             mode: 'basic',
             reply: buildBasicReply(message, safeSummary)
         });
+    } finally {
+        clearTimeout(timer);
     }
 };
 

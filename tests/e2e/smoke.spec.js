@@ -44,6 +44,7 @@ async function mockApi(page) {
 async function seedAuth(page) {
   await page.addInitScript(() => {
     localStorage.setItem('finance_tracker_token', 'fake-token');
+    localStorage.setItem('finance_tracker_tour_done', 'true');
     localStorage.setItem('finance_tracker_user', JSON.stringify({
       id: 'u1', name: 'Test User', email: 'test@example.com'
     }));
