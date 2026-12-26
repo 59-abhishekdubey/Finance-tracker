@@ -305,3 +305,37 @@ test('add, edit, delete and undo work for expense and income and update totals',
   S.restoreEntry(inc.id);
   assert.equal(S.calculateMonthlySummary(m).incomePaise, 650000);
 });
+
+test('recurring payments catch up 3 missed months, clamp Jan 31, and create no duplicates', () => {
+  const ctx = loadAppScripts(['js/utils.js', 'js/store.js', 'js/data.js']);
+  const rec = ctx.addRecurringTransaction({
+    name: 'Rent',
+    amount: 5000,
+    category: 'Bills',
+    frequency: 'monthly',
+    startDate: '2026-01-31'
+  });
+
+  // 3 missed months: Jan 31, Feb 28 (2026 is not leap), Mar 31
+  const created = ctx.processDueRecurring('2026-04-05');
+  assert.equal(created, 3);
+  const dates = Array.from(ctx.KoshStore.listEntries().map(e => e.date)).sort();
+  assert.deepEqual(dates, ['2026-01-31', '2026-02-28', '2026-03-31']);
+
+  // Reopening creates zero duplicates
+  assert.equal(ctx.processDueRecurring('2026-04-05'), 0);
+  assert.equal(ctx.KoshStore.listEntries().length, 3);
+
+  // Pause prevents future entries
+  ctx.toggleRecurringActive(rec.id);
+  assert.equal(ctx.processDueRecurring('2026-05-05'), 0);
+
+  // Resume + edit + delete
+  ctx.toggleRecurringActive(rec.id);
+  ctx.updateRecurringTransaction(rec.id, { amount: 5500 });
+  assert.equal(ctx.processDueRecurring('2026-05-05'), 1);
+  assert.equal(ctx.KoshStore.listEntries().find(e => e.date === '2026-04-30').amountPaise, 550000);
+
+  ctx.deleteRecurringTransaction(rec.id);
+  assert.equal(ctx.getRecurringTransactions().length, 0);
+});

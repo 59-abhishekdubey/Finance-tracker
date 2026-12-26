@@ -10,8 +10,8 @@ Status: TODO, IN-PROGRESS, DONE, BLOCKED, NEEDS-ME
 | T04 | Correct dates | DONE |
 | T05 | One data layer | DONE |
 | T06 | Edit and delete | DONE |
-| T07 | Recurring payments | TODO |
-| T08 | Monthly totals and health score | TODO |
+| T07 | Recurring payments | DONE |
+| T08 | Monthly totals and health score | IN-PROGRESS |
 | T09 | New phone layout | TODO |
 | T10 | Quick entry | TODO |
 | T11 | Accounts and transfers | TODO |
@@ -91,6 +91,21 @@ Plan:
 Files changed: `js/store.js`, `js/dashboard.js`, `tests/unit/money.test.js`, `agent-kit/PROGRESS.md`.
 Proof: `npm test` → exit 0 (14/14 unit tests pass; 1/1 Playwright e2e smoke test pass).
 Next: T07 (Recurring payments).
+
+### T07 — Recurring payments (DONE)
+Plan:
+1. Upgrade `calculateNextDueDate(frequency, fromDate, anchorDay)` in `js/data.js` to clamp month ends cleanly (e.g. Jan 31 → Feb 28/29 → Mar 31).
+2. Upgrade `processDueRecurring(asOfDate)` to catch up EVERY missed date in a loop with deterministic entry IDs (`rec_${rec.id}_${dueDate}`) so reopening never creates duplicates.
+3. Preserve `anchorDay` on `addRecurringTransaction` and test create, pause, edit, delete, 3 missed months, Jan 31 month-end, and idempotent re-run.
+Files changed: `js/data.js`, `tests/unit/money.test.js`, `agent-kit/PROGRESS.md`.
+Proof: `npm test` → exit 0 (15/15 unit tests pass; 1/1 Playwright e2e smoke test pass). Fixed stale `amountPaise` override bug on `updateRecurringTransaction`.
+Next: T08 (Monthly totals and health score).
+
+### T08 — Monthly totals and health score (IN-PROGRESS)
+Plan:
+1. Wire `js/dashboard.js` and `js/alerts.js` monthly totals & health score strictly to `KoshStore.calculateMonthlySummary(monthKey)` and `KoshStore.calculateHealthScore(monthKey)`.
+2. Verify last month's entries never affect this month's totals or score.
+3. Add unit tests proving calendar-month isolation and exact `healthScore()` formula matching `design/kosh.html`.
 
 ## Found along the way
 - Chart.js is loaded from CDN; blocking CDN causes `ReferenceError: Chart is not defined` (handled in T22 by self-hosting Chart.js).

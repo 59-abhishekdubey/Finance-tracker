@@ -214,43 +214,73 @@ function saveRecurringTransactions(recurring) {
 
 function addRecurringTransaction(recurringData) {
     const startDate = recurringData.startDate || getToday();
+    const parts = String(startDate).split('-').map(Number);
+    const anchorDay = parts.length === 3 ? parts[2] : 1;
     return KoshStore.saveRecurring({
         ...recurringData,
+        frequency: recurringData.frequency || 'monthly',
         startDate,
+        anchorDay,
         lastProcessed: null,
-        nextDue: calculateNextDueDate(recurringData.frequency, startDate),
-        isActive: true
+        nextDue: startDate,
+        isActive: recurringData.isActive !== false
     });
 }
 
-function calculateNextDueDate(frequency, fromDate) {
+function daysInMonth(year, monthIndex) {
+    return new Date(year, monthIndex + 1, 0).getDate();
+}
+
+function calculateNextDueDate(frequency, fromDate, anchorDay = null) {
     const parts = String(fromDate).split('-').map(Number);
-    const date = parts.length === 3
-        ? new Date(parts[0], parts[1] - 1, parts[2])
-        : new Date(fromDate);
+    let year, month, day;
+    if (parts.length === 3 && parts.every(n => !Number.isNaN(n))) {
+        [year, month, day] = parts;
+        month -= 1; // 0-indexed
+    } else {
+        const d = new Date(fromDate);
+        year = d.getFullYear();
+        month = d.getMonth();
+        day = d.getDate();
+    }
+    const desiredDay = anchorDay || day;
 
     switch (frequency) {
-        case 'daily':
-            date.setDate(date.getDate() + 1);
-            break;
-        case 'weekly':
-            date.setDate(date.getDate() + 7);
-            break;
-        case 'biweekly':
-            date.setDate(date.getDate() + 14);
-            break;
-        case 'monthly':
-            date.setMonth(date.getMonth() + 1);
-            break;
-        case 'quarterly':
-            date.setMonth(date.getMonth() + 3);
-            break;
-        case 'yearly':
-            date.setFullYear(date.getFullYear() + 1);
-            break;
+        case 'daily': {
+            const d = new Date(year, month, day + 1);
+            return toLocalDateString(d);
+        }
+        case 'weekly': {
+            const d = new Date(year, month, day + 7);
+            return toLocalDateString(d);
+        }
+        case 'biweekly': {
+            const d = new Date(year, month, day + 14);
+            return toLocalDateString(d);
+        }
+        case 'monthly': {
+            const targetMonth = month + 1;
+            const d = new Date(year, targetMonth, 1);
+            const maxDay = daysInMonth(d.getFullYear(), d.getMonth());
+            return toLocalDateString(new Date(d.getFullYear(), d.getMonth(), Math.min(desiredDay, maxDay)));
+        }
+        case 'quarterly': {
+            const targetMonth = month + 3;
+            const d = new Date(year, targetMonth, 1);
+            const maxDay = daysInMonth(d.getFullYear(), d.getMonth());
+            return toLocalDateString(new Date(d.getFullYear(), d.getMonth(), Math.min(desiredDay, maxDay)));
+        }
+        case 'yearly': {
+            const nextYear = year + 1;
+            const maxDay = daysInMonth(nextYear, month);
+            return toLocalDateString(new Date(nextYear, month, Math.min(desiredDay, maxDay)));
+        }
+        default: {
+            const d = new Date(year, month + 1, 1);
+            const maxDay = daysInMonth(d.getFullYear(), d.getMonth());
+            return toLocalDateString(new Date(d.getFullYear(), d.getMonth(), Math.min(desiredDay, maxDay)));
+        }
     }
-
-    return toLocalDateString(date);
 }
 
 function getFrequencyLabel(frequency) {
@@ -268,7 +298,11 @@ function getFrequencyLabel(frequency) {
 function updateRecurringTransaction(id, updates) {
     const existing = KoshStore.listRecurring().find(r => r.id === String(id));
     if (!existing) return null;
-    return KoshStore.saveRecurring({ ...existing, ...updates, id: existing.id });
+    const merged = { ...existing, ...updates, id: existing.id };
+    if (updates.amount !== undefined && updates.amountPaise === undefined) {
+        delete merged.amountPaise;
+    }
+    return KoshStore.saveRecurring(merged);
 }
 
 function deleteRecurringTransaction(id) {
@@ -281,36 +315,48 @@ function toggleRecurringActive(id) {
     return KoshStore.saveRecurring({ ...existing, isActive: !existing.isActive });
 }
 
-function processDueRecurring() {
+function processDueRecurring(asOfDate = getToday()) {
     const recurring = getRecurringTransactions();
-    const today = getToday();
     let processedCount = 0;
 
     recurring.forEach(rec => {
         if (!rec.isActive) return;
-        if (rec.nextDue <= today) {
-            const transaction = {
-                name: rec.name,
-                amount: rec.amount,
-                category: rec.category,
-                date: rec.nextDue,
-                note: `${rec.name} (Recurring: ${getFrequencyLabel(rec.frequency)})`,
-                type: rec.transactionType || 'expense',
-                accountId: rec.accountId || 'acc_bank'
-            };
+        const startParts = String(rec.startDate || rec.nextDue || asOfDate).split('-').map(Number);
+        const anchorDay = rec.anchorDay || (startParts.length === 3 ? startParts[2] : 1);
+        let due = rec.nextDue || rec.startDate;
+        let lastProcessed = rec.lastProcessed || null;
+        let safety = 0;
 
-            if (rec.transactionType === 'income') {
-                addIncome(transaction);
-            } else {
-                addTransaction(transaction);
+        while (due && due <= asOfDate && safety < 120) {
+            safety++;
+            const entryId = `rec_${rec.id}_${due}`;
+            if (!KoshStore.getEntry(entryId)) {
+                const entryType = rec.transactionType === 'income'
+                    ? 'income'
+                    : (rec.type && KoshStore.VALID_TYPES.has(rec.type) ? rec.type : 'expense');
+                KoshStore.addEntry({
+                    id: entryId,
+                    type: entryType,
+                    amount: parseFloat(rec.amount),
+                    category: rec.category || 'Bills',
+                    note: `${rec.name} (Recurring: ${getFrequencyLabel(rec.frequency)})`,
+                    date: due,
+                    accountId: rec.accountId || 'acc_bank',
+                    recurringId: rec.id
+                });
+                processedCount++;
             }
+            lastProcessed = due;
+            due = calculateNextDueDate(rec.frequency || 'monthly', due, anchorDay);
+        }
 
+        if (lastProcessed && (lastProcessed !== rec.lastProcessed || due !== rec.nextDue)) {
             KoshStore.saveRecurring({
                 ...rec,
-                lastProcessed: rec.nextDue,
-                nextDue: calculateNextDueDate(rec.frequency, rec.nextDue)
+                anchorDay,
+                lastProcessed,
+                nextDue: due
             });
-            processedCount++;
         }
     });
 
