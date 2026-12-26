@@ -1,6 +1,6 @@
 // ========== DATA ADAPTER (delegates to js/store.js) ==========
-// All money data lives in KoshStore (IndexedDB). This file preserves legacy function names
-// while screens migrate to KoshStore directly.
+// All money data lives in FinanceStore (IndexedDB). This file preserves legacy function names
+// while screens migrate to FinanceStore directly.
 
 const userBudget = {
     total: 15000,
@@ -50,11 +50,11 @@ function getSpendingForDate(transactions, date) {
         .reduce((sum, t) => sum + Number(t.amount || 0), 0);
 }
 
-// ========== STORAGE DELEGATION TO KoshStore ==========
+// ========== STORAGE DELEGATION TO FinanceStore ==========
 
 function initStorage() {
-    if (typeof KoshStore !== 'undefined') {
-        return KoshStore.init();
+    if (typeof FinanceStore !== 'undefined') {
+        return FinanceStore.init();
     }
 }
 
@@ -74,26 +74,26 @@ function saveData(data) {
 }
 
 function getTransactions() {
-    return KoshStore.listEntries().map(KoshStore.toLegacyTxView);
+    return FinanceStore.listEntries().map(FinanceStore.toLegacyTxView);
 }
 
 function getBudget() {
-    const b = KoshStore.getBudgetRecord();
+    const b = FinanceStore.getBudgetRecord();
     return {
-        total: KoshStore.fromPaise(b.totalPaise),
-        needs: KoshStore.fromPaise(b.needsPaise),
-        wants: KoshStore.fromPaise(b.wantsPaise),
-        savings: KoshStore.fromPaise(b.savingsPaise)
+        total: FinanceStore.fromPaise(b.totalPaise),
+        needs: FinanceStore.fromPaise(b.needsPaise),
+        wants: FinanceStore.fromPaise(b.wantsPaise),
+        savings: FinanceStore.fromPaise(b.savingsPaise)
     };
 }
 
 function addTransaction(transaction) {
     const cat = String(transaction.category || 'other').toLowerCase();
-    const inferredType = transaction.type && KoshStore.VALID_TYPES.has(transaction.type)
+    const inferredType = transaction.type && FinanceStore.VALID_TYPES.has(transaction.type)
         ? transaction.type
         : (cat === 'savings' ? 'save' : 'expense');
 
-    const entry = KoshStore.addEntry({
+    const entry = FinanceStore.addEntry({
         type: inferredType,
         amount: parseFloat(transaction.amount),
         category: transaction.category || 'Other',
@@ -105,15 +105,15 @@ function addTransaction(transaction) {
             minute: '2-digit'
         })
     });
-    return KoshStore.toLegacyTxView(entry);
+    return FinanceStore.toLegacyTxView(entry);
 }
 
 function deleteTransaction(id) {
-    return KoshStore.deleteEntry(id);
+    return FinanceStore.deleteEntry(id);
 }
 
 function updateTransaction(id, updates) {
-    const updated = KoshStore.updateEntry(id, {
+    const updated = FinanceStore.updateEntry(id, {
         ...(updates.name !== undefined && { note: sanitizeString(updates.name) }),
         ...(updates.note !== undefined && { note: sanitizeString(updates.note) }),
         ...(updates.amount !== undefined && { amount: parseFloat(updates.amount) }),
@@ -122,21 +122,21 @@ function updateTransaction(id, updates) {
         ...(updates.type !== undefined && { type: updates.type }),
         ...(updates.accountId !== undefined && { accountId: updates.accountId })
     });
-    return updated ? KoshStore.toLegacyTxView(updated) : null;
+    return updated ? FinanceStore.toLegacyTxView(updated) : null;
 }
 
 function updateBudget(newBudget) {
-    return KoshStore.saveBudget(newBudget);
+    return FinanceStore.saveBudget(newBudget);
 }
 
 function resetData() {
-    KoshStore.clearInMemoryForLogout();
+    FinanceStore.clearInMemoryForLogout();
 }
 
 // ========== INCOME FUNCTIONS ==========
 
 function addIncome(income) {
-    const entry = KoshStore.addEntry({
+    const entry = FinanceStore.addEntry({
         type: 'income',
         amount: parseFloat(income.amount),
         category: income.category || 'Salary',
@@ -145,7 +145,7 @@ function addIncome(income) {
         accountId: income.accountId || 'acc_bank',
         time: income.time || new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })
     });
-    return KoshStore.toLegacyTxView(entry);
+    return FinanceStore.toLegacyTxView(entry);
 }
 
 function getIncomeTransactions() {
@@ -205,18 +205,18 @@ function getIncomeCategoryIcon(category) {
 // ========== RECURRING TRANSACTIONS ==========
 
 function getRecurringTransactions() {
-    return KoshStore.listRecurring();
+    return FinanceStore.listRecurring();
 }
 
 function saveRecurringTransactions(recurring) {
-    KoshStore.replaceAllRecurring(recurring);
+    FinanceStore.replaceAllRecurring(recurring);
 }
 
 function addRecurringTransaction(recurringData) {
     const startDate = recurringData.startDate || getToday();
     const parts = String(startDate).split('-').map(Number);
     const anchorDay = parts.length === 3 ? parts[2] : 1;
-    return KoshStore.saveRecurring({
+    return FinanceStore.saveRecurring({
         ...recurringData,
         frequency: recurringData.frequency || 'monthly',
         startDate,
@@ -296,23 +296,23 @@ function getFrequencyLabel(frequency) {
 }
 
 function updateRecurringTransaction(id, updates) {
-    const existing = KoshStore.listRecurring().find(r => r.id === String(id));
+    const existing = FinanceStore.listRecurring().find(r => r.id === String(id));
     if (!existing) return null;
     const merged = { ...existing, ...updates, id: existing.id };
     if (updates.amount !== undefined && updates.amountPaise === undefined) {
         delete merged.amountPaise;
     }
-    return KoshStore.saveRecurring(merged);
+    return FinanceStore.saveRecurring(merged);
 }
 
 function deleteRecurringTransaction(id) {
-    return KoshStore.deleteRecurring(id);
+    return FinanceStore.deleteRecurring(id);
 }
 
 function toggleRecurringActive(id) {
-    const existing = KoshStore.listRecurring().find(r => r.id === String(id));
+    const existing = FinanceStore.listRecurring().find(r => r.id === String(id));
     if (!existing) return null;
-    return KoshStore.saveRecurring({ ...existing, isActive: !existing.isActive });
+    return FinanceStore.saveRecurring({ ...existing, isActive: !existing.isActive });
 }
 
 function processDueRecurring(asOfDate = getToday()) {
@@ -330,11 +330,11 @@ function processDueRecurring(asOfDate = getToday()) {
         while (due && due <= asOfDate && safety < 120) {
             safety++;
             const entryId = `rec_${rec.id}_${due}`;
-            if (!KoshStore.getEntry(entryId)) {
+            if (!FinanceStore.getEntry(entryId)) {
                 const entryType = rec.transactionType === 'income'
                     ? 'income'
-                    : (rec.type && KoshStore.VALID_TYPES.has(rec.type) ? rec.type : 'expense');
-                KoshStore.addEntry({
+                    : (rec.type && FinanceStore.VALID_TYPES.has(rec.type) ? rec.type : 'expense');
+                FinanceStore.addEntry({
                     id: entryId,
                     type: entryType,
                     amount: parseFloat(rec.amount),
@@ -351,7 +351,7 @@ function processDueRecurring(asOfDate = getToday()) {
         }
 
         if (lastProcessed && (lastProcessed !== rec.lastProcessed || due !== rec.nextDue)) {
-            KoshStore.saveRecurring({
+            FinanceStore.saveRecurring({
                 ...rec,
                 anchorDay,
                 lastProcessed,

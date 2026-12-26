@@ -47,7 +47,7 @@ app.use(bodyParser.urlencoded({ extended: true }));
 app.get('/api/health', (req, res) => {
     res.json({
         success: true,
-        message: 'Kosh API is running',
+        message: 'Finance Tracker API is running',
         dbConnected: mongoose.connection.readyState === 1,
         timestamp: new Date().toISOString()
     });

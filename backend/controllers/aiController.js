@@ -112,7 +112,7 @@ exports.chat = async (req, res) => {
     }
 
     const systemPrompt = [
-        'You are Kosh, a concise personal finance education helper for Indian users (₹ with Indian grouping).',
+        'You are Finance Tracker, a concise personal finance education helper for Indian users (₹ with Indian grouping).',
         'Rules:',
         '- Order: clear costly debt first, then build a 3–6 month emergency fund, then consider a SIP from leftover money.',
         '- NEVER name a specific share, stock, or mutual fund to buy.',

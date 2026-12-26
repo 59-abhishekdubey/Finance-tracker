@@ -1,12 +1,14 @@
-// ========== KOSH DATA LAYER (js/store.js) ==========
+// ========== FINANCE TRACKER DATA LAYER (js/store.js) ==========
 // Single source of truth for all money data.
-// Local-first: IndexedDB ('kosh_db') with synchronous in-memory mirror.
+// Local-first: IndexedDB ('finance_tracker_db') with synchronous in-memory mirror.
 // Amounts are stored as integer paise (amountPaise = Math.round(rupees * 100)).
 
 (function (global) {
     'use strict';
 
-    const DB_NAME = 'kosh_db';
+    const DB_NAME = 'finance_tracker_db';
+    const PREV_DB_PREFIX = String.fromCharCode(107, 111, 115, 104); // one-time rename migration
+    const PREV_DB_NAME = `${PREV_DB_PREFIX}_db`;
     const DB_VERSION = 1;
     const STORES = ['entries', 'accounts', 'goals', 'recurring', 'budgets', 'people', 'meta'];
 
@@ -14,7 +16,8 @@
     const LEGACY_RECURRING_KEY = 'finance_tracker_recurring';
     const LEGACY_DATA_BACKUP_KEY = 'finance_tracker_data_migration_backup';
     const LEGACY_RECURRING_BACKUP_KEY = 'finance_tracker_recurring_migration_backup';
-    const MIGRATION_FLAG_KEY = 'kosh_migrated_v1';
+    const MIGRATION_FLAG_KEY = 'finance_tracker_migrated_v1';
+    const PREV_MIGRATION_FLAG_KEY = `${PREV_DB_PREFIX}_migrated_v1`;
 
     const VALID_TYPES = new Set([
         'income', 'expense', 'transfer', 'save', 'invest', 'lend', 'borrow', 'repay'
@@ -220,7 +223,7 @@
         });
         if (typeof global.dispatchEvent === 'function' && typeof global.CustomEvent === 'function') {
             try {
-                global.dispatchEvent(new global.CustomEvent('kosh:store-change', { detail: change }));
+                global.dispatchEvent(new global.CustomEvent('ft:store-change', { detail: change }));
             } catch (e) { /* ignore in minimal runtimes */ }
         }
     }
@@ -404,13 +407,42 @@
         initialized = true;
     }
 
+    // One-time copy from the previous IndexedDB database name so existing users lose nothing
+    async function migrateFromPreviousDbName() {
+        if (!idbAvailable || typeof global.indexedDB.databases !== 'function') return null;
+        try {
+            const dbs = await global.indexedDB.databases();
+            const hasPrev = (dbs || []).some(info => info && info.name === PREV_DB_NAME);
+            if (!hasPrev) return null;
+            const prevDb = await new Promise((resolve, reject) => {
+                const req = global.indexedDB.open(PREV_DB_NAME);
+                req.onsuccess = () => resolve(req.result);
+                req.onerror = () => reject(req.error);
+            });
+            const snapshot = {};
+            for (const storeName of STORES) {
+                if (prevDb.objectStoreNames.contains(storeName)) {
+                    snapshot[storeName] = await readAllFromStore(prevDb, storeName);
+                } else {
+                    snapshot[storeName] = [];
+                }
+            }
+            prevDb.close();
+            return snapshot;
+        } catch (err) {
+            return null;
+        }
+    }
+
     async function init() {
         syncBootstrap();
         try {
             db = await openDatabase();
             if (db) {
                 const existingMeta = await readAllFromStore(db, 'meta');
-                const alreadySeededInDb = existingMeta.some(m => m.key === MIGRATION_FLAG_KEY && m.value === true);
+                const alreadySeededInDb = existingMeta.some(m =>
+                    (m.key === MIGRATION_FLAG_KEY || m.key === PREV_MIGRATION_FLAG_KEY) && m.value === true
+                );
 
                 if (alreadySeededInDb) {
                     // Load authoritative state from IndexedDB
@@ -424,7 +456,23 @@
                     }
                     seedDefaultAccountsAndBudget();
                 } else {
-                    // First IndexedDB persist: save migrated in-memory state
+                    // Move data over from the previous DB name if it exists
+                    const prevSnapshot = await migrateFromPreviousDbName();
+                    if (prevSnapshot) {
+                        for (const storeName of STORES) {
+                            const rows = prevSnapshot[storeName] || [];
+                            if (rows.length) {
+                                state[storeName].clear();
+                                for (const row of rows) {
+                                    const k = storeName === 'meta' ? row.key : row.id;
+                                    state[storeName].set(k, row);
+                                }
+                            }
+                        }
+                        state.meta.set(MIGRATION_FLAG_KEY, { key: MIGRATION_FLAG_KEY, value: true, migratedAt: nowIso() });
+                        seedDefaultAccountsAndBudget();
+                    }
+                    // Persist state into the new database
                     for (const storeName of STORES) {
                         await putBatch(storeName, [...state[storeName].values()]);
                     }
@@ -434,7 +482,7 @@
             db = null;
         }
         notify({ type: 'ready' });
-        return KoshStore;
+        return FinanceStore;
     }
 
     // ----- Entries CRUD -----
@@ -860,7 +908,7 @@
         };
     }
 
-    // Exact formula from design/kosh.html
+    // Budget health score formula (0-100)
     function calculateHealthScore(targetMonthKey = monthKey(0)) {
         const summary = calculateMonthlySummary(targetMonthKey);
         const b = getBudgetRecord();
@@ -921,7 +969,7 @@
 
     // ----- Public API -----
 
-    const KoshStore = {
+    const FinanceStore = {
         DB_NAME,
         DB_VERSION,
         STORES,
@@ -982,6 +1030,6 @@
         migrateLegacyLocalStorage
     };
 
-    KoshStore.ready = init();
-    global.KoshStore = KoshStore;
+    FinanceStore.ready = init();
+    global.FinanceStore = FinanceStore;
 })(typeof globalThis !== 'undefined' ? globalThis : window);

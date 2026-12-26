@@ -1,22 +1,22 @@
-/* Kosh Service Worker — offline-first app shell with safe update prompt */
-const CACHE_NAME = 'kosh-shell-v1';
+/* Finance Tracker Service Worker — offline-first app shell with safe update prompt */
+const CACHE_NAME = 'finance-tracker-shell-v1';
 const APP_SHELL = [
   '/',
   '/index.html',
   '/manifest.webmanifest',
-  '/css/kosh.css',
+  '/css/app.css',
   '/assets/vendor/chart.umd.min.js',
-  '/assets/icons/kosh-icon.svg',
-  '/assets/icons/kosh-192.png',
-  '/assets/icons/kosh-512.png',
+  '/assets/icons/app-icon.svg',
+  '/assets/icons/icon-192.png',
+  '/assets/icons/icon-512.png',
   '/js/api.js',
   '/js/utils.js',
   '/js/store.js',
   '/js/data.js',
   '/js/auth.js',
-  '/js/kosh-icons.js',
-  '/js/kosh-charts.js',
-  '/js/kosh-ui.js'
+  '/js/icons.js',
+  '/js/charts.js',
+  '/js/ui.js'
 ];
 
 self.addEventListener('install', event => {

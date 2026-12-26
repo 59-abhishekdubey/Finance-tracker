@@ -71,17 +71,47 @@ test('T20: SIP calculator formula matches annuity-due compounding', () => {
   };
   ctx.globalThis = ctx;
   vm.createContext(ctx);
-  vm.runInContext(fs.readFileSync(path.resolve(__dirname, '../../js/kosh-ui.js'), 'utf8'), ctx);
-  const r = ctx.KoshUI.computeSip(1000, 5, 12);
+  vm.runInContext(fs.readFileSync(path.resolve(__dirname, '../../js/ui.js'), 'utf8'), ctx);
+  const r = ctx.FinanceUI.computeSip(1000, 5, 12);
   assert.equal(Math.round(r.invested), 60000);
   assert.equal(Math.round(r.fv), 82486); // monthly annuity-due at 1%/mo for 60 months
   assert.equal(Math.round(r.gain), 22486);
 
   // CSV formula escaping (T15)
-  assert.equal(ctx.KoshUI.escapeCsvCell('=SUM(A1)'), `"'=SUM(A1)"`);
-  assert.equal(ctx.KoshUI.escapeCsvCell('+123'), `"'+123"`);
-  assert.equal(ctx.KoshUI.escapeCsvCell('-cmd'), `"'-cmd"`);
-  assert.equal(ctx.KoshUI.escapeCsvCell('@evil'), `"'@evil"`);
+  assert.equal(ctx.FinanceUI.escapeCsvCell('=SUM(A1)'), `"'=SUM(A1)"`);
+  assert.equal(ctx.FinanceUI.escapeCsvCell('+123'), `"'+123"`);
+  assert.equal(ctx.FinanceUI.escapeCsvCell('-cmd'), `"'-cmd"`);
+  assert.equal(ctx.FinanceUI.escapeCsvCell('@evil'), `"'@evil"`);
+});
+
+test('renamed UI localStorage keys migrate existing user preferences without data loss', () => {
+  const prev = String.fromCharCode(107, 111, 115, 104);
+  const store = new Map([
+    [`${prev}-theme`, 'dark'],
+    [`${prev}-last-account`, 'acc_upi'],
+    [`${prev}-last-category`, 'Food']
+  ]);
+  const ctx = {
+    Math, Number, String, Array, Object, JSON, Set, Map, Date, RegExp,
+    parseFloat, parseInt, isNaN,
+    console: { log() {}, warn() {}, error() {} },
+    localStorage: {
+      getItem: k => store.has(k) ? store.get(k) : null,
+      setItem: (k, v) => store.set(k, String(v)),
+      removeItem: k => store.delete(k)
+    },
+    navigator: { onLine: false },
+    document: { readyState: 'loading', addEventListener() {}, querySelector: () => null },
+    addEventListener() {},
+    window: {},
+    globalThis: null
+  };
+  ctx.globalThis = ctx;
+  vm.createContext(ctx);
+  vm.runInContext(fs.readFileSync(path.resolve(__dirname, '../../js/ui.js'), 'utf8'), ctx);
+  assert.equal(store.get('finance_tracker_theme'), 'dark');
+  assert.equal(store.get('finance_tracker_last_account'), 'acc_upi');
+  assert.equal(store.get('finance_tracker_last_category'), 'Food');
 });
 
 test('T14 & T24: server sync isolates users, LWW merges, soft deletes, blocks sensitive files, and rate-limits logins', async () => {

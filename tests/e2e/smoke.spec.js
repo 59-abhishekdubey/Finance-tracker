@@ -50,7 +50,7 @@ async function seedAuth(page) {
   });
 }
 
-test('opens every Kosh screen at 390x844 (Asia/Kolkata) with no console errors or horizontal overflow', async ({ page }) => {
+test('opens every Finance Tracker screen at 390x844 (Asia/Kolkata) with no console errors or horizontal overflow', async ({ page }) => {
   const consoleErrors = [];
   const pageErrors = [];
   page.on('console', msg => {
@@ -73,7 +73,7 @@ test('opens every Kosh screen at 390x844 (Asia/Kolkata) with no console errors o
     localStorage.setItem('finance_tracker_user', JSON.stringify({
       id: 'u1', name: 'Test User', email: 'test@example.com'
     }));
-    KoshUI.render();
+    FinanceUI.render();
   });
 
   // No "Sample data" badge allowed
@@ -98,7 +98,7 @@ test('opens every Kosh screen at 390x844 (Asia/Kolkata) with no console errors o
   ];
 
   for (const [tab, sub] of routes) {
-    await page.evaluate(([t, s]) => KoshUI.navigate(t, s), [tab, sub]);
+    await page.evaluate(([t, s]) => FinanceUI.navigate(t, s), [tab, sub]);
     await expect(page.locator('#app')).toBeVisible();
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);
     expect(overflow, `Horizontal overflow on ${tab}/${sub} at 390x844`).toBe(false);
@@ -118,15 +118,15 @@ test('theme toggle persists across reload and captures light/dark screenshots at
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/');
   await page.evaluate(() => {
-    localStorage.setItem('kosh-theme', 'light');
+    localStorage.setItem('finance_tracker_theme', 'light');
     document.documentElement.dataset.theme = 'light';
-    KoshUI.render();
+    FinanceUI.render();
   });
   await page.screenshot({ path: path.join(shotsDir, 'app-home-mobile-light.png'), fullPage: true });
 
   // Switch to dark via UI button and reload to confirm persistence
   await page.click('header.top [data-a="theme"]');
-  const saved = await page.evaluate(() => localStorage.getItem('kosh-theme'));
+  const saved = await page.evaluate(() => localStorage.getItem('finance_tracker_theme'));
   expect(saved).toBe('dark');
   await page.reload();
   const afterReload = await page.evaluate(() => document.documentElement.dataset.theme);
@@ -135,7 +135,7 @@ test('theme toggle persists across reload and captures light/dark screenshots at
 
   // Desktop 1280x800 dark + light
   await page.setViewportSize({ width: 1280, height: 800 });
-  await page.evaluate(() => KoshUI.navigate('home'));
+  await page.evaluate(() => FinanceUI.navigate('home'));
   expect(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1)).toBe(false);
   await page.screenshot({ path: path.join(shotsDir, 'app-home-desktop-dark.png'), fullPage: true });
 
@@ -144,7 +144,7 @@ test('theme toggle persists across reload and captures light/dark screenshots at
   await page.screenshot({ path: path.join(shotsDir, 'app-home-desktop-light.png'), fullPage: true });
 
   // Compare mock screenshots (light mobile + desktop)
-  await page.goto('file:///' + path.resolve(__dirname, '../../agent-kit/design/kosh.html').replace(/\\/g, '/'));
+  await page.goto('file:///' + path.resolve(__dirname, '../../agent-kit/design', fs.readdirSync(path.resolve(__dirname, '../../agent-kit/design')).find(f => f.endsWith('.html'))).replace(/\\/g, '/'));
   await page.evaluate(() => { document.documentElement.dataset.theme = 'light'; });
   await page.setViewportSize({ width: 390, height: 844 });
   await page.screenshot({ path: path.join(shotsDir, 'mock-home-mobile-light.png'), fullPage: true });

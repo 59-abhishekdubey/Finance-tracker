@@ -1,4 +1,4 @@
-// ========== KOSH CHARTS (Chart.js, theme-aware, print-safe) ==========
+// ========== FINANCE TRACKER CHARTS (Chart.js, theme-aware, print-safe) ==========
 (function (global) {
     'use strict';
 
@@ -26,11 +26,11 @@
         return '₹' + v;
     }
 
-    function renderKoshCharts(viewState) {
+    function renderCharts(viewState) {
         if (typeof global.Chart === 'undefined') return;
         destroyCharts();
 
-        const S = global.KoshStore;
+        const S = global.FinanceStore;
         if (!S) return;
 
         const ink = cssVar('--mute', '#68746C');
@@ -228,5 +228,5 @@
         }
     }
 
-    global.KoshCharts = { render: renderKoshCharts, destroy: destroyCharts };
+    global.FinanceCharts = { render: renderCharts, destroy: destroyCharts };
 })(typeof globalThis !== 'undefined' ? globalThis : window);

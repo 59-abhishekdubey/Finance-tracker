@@ -1,8 +1,8 @@
-// Crisp Lucide-style stroke SVG icons (from agent-kit/design/kosh.html — zero emojis)
+// Crisp Lucide-style stroke SVG icons (zero emojis)
 (function (global) {
     'use strict';
 
-    const KOSH_ICONS = {
+    const APP_ICONS = {
         home: '<path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5.5v-6.5h-5V21H4a1 1 0 0 1-1-1z"/>',
         history: '<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/>',
         plus: '<path d="M12 5v14M5 12h14"/>',
@@ -44,11 +44,11 @@
         logout: '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/>'
     };
 
-    function koshIcon(name, size = 18) {
-        return `<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${KOSH_ICONS[name] || KOSH_ICONS.bills}</svg>`;
+    function appIcon(name, size = 18) {
+        return `<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${APP_ICONS[name] || APP_ICONS.bills}</svg>`;
     }
 
-    function koshCatIcon(cat) {
+    function appCatIcon(cat) {
         const key = String(cat || '').toLowerCase();
         return ({
             food: 'food',
@@ -70,7 +70,7 @@
         }[key] || 'wallet');
     }
 
-    global.KOSH_ICONS = KOSH_ICONS;
-    global.koshIcon = koshIcon;
-    global.koshCatIcon = koshCatIcon;
+    global.APP_ICONS = APP_ICONS;
+    global.appIcon = appIcon;
+    global.appCatIcon = appCatIcon;
 })(typeof globalThis !== 'undefined' ? globalThis : window);

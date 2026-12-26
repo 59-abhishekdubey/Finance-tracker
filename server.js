@@ -52,7 +52,7 @@ if (process.env.NODE_ENV === 'development') {
 app.get('/health', (req, res) => {
     res.json({
         success: true,
-        message: 'Kosh API is running',
+        message: 'Finance Tracker API is running',
         timestamp: new Date().toISOString(),
         environment: process.env.NODE_ENV
     });
@@ -60,7 +60,7 @@ app.get('/health', (req, res) => {
 app.get('/api/health', (req, res) => {
     res.json({
         success: true,
-        message: 'Kosh API is running',
+        message: 'Finance Tracker API is running',
         timestamp: new Date().toISOString(),
         environment: process.env.NODE_ENV
     });
@@ -115,7 +115,7 @@ app.use((err, req, res, next) => {
 const PORT = process.env.PORT || 5000;
 if (require.main === module) {
     app.listen(PORT, () => {
-        console.log(`Kosh server running on http://localhost:${PORT}`);
+        console.log(`Finance Tracker server running on http://localhost:${PORT}`);
     });
 }
 

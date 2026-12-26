@@ -124,11 +124,11 @@ test('entry dated 400 days ago survives 3 reloads', () => {
     date: oldDate
   });
   const storage = first.localStorage;
-  const snapshot = first.KoshStore.exportAll();
+  const snapshot = first.FinanceStore.exportAll();
 
   for (let i = 0; i < 3; i++) {
     const reloaded = loadAppScripts(['js/utils.js', 'js/store.js', 'js/data.js'], storage);
-    reloaded.KoshStore.replaceAll(snapshot);
+    reloaded.FinanceStore.replaceAll(snapshot);
     const found = reloaded.getTransactions().find(t => t.id === added.id);
     assert.ok(found, `Entry missing on reload ${i + 1}`);
     assert.equal(found.date, oldDate);
@@ -204,7 +204,7 @@ test('entry added at 2:00 AM IST carries that day local date, not yesterday UTC'
   assert.equal(parsed.date, '2026-12-26');
 });
 
-test('KoshStore migration keeps backup and converts old savings expenses to save type', () => {
+test('FinanceStore migration keeps backup and converts old savings expenses to save type', () => {
   const storage = createMockLocalStorage();
   storage.setItem('finance_tracker_data', JSON.stringify({
     version: '1.1',
@@ -215,18 +215,18 @@ test('KoshStore migration keeps backup and converts old savings expenses to save
     ]
   }));
   const ctx = loadAppScripts(['js/utils.js', 'js/store.js', 'js/data.js'], storage);
-  const rd = ctx.KoshStore.getEntry('101');
+  const rd = ctx.FinanceStore.getEntry('101');
   assert.equal(rd.type, 'save');
   assert.equal(rd.amountPaise, 250050);
-  const summary = ctx.KoshStore.calculateMonthlySummary('2026-12');
+  const summary = ctx.FinanceStore.calculateMonthlySummary('2026-12');
   assert.equal(summary.spentPaise, 18000);
   assert.equal(summary.savedPaise, 250050);
   assert.ok(storage.getItem('finance_tracker_data_migration_backup'));
 });
 
-test('KoshStore money rules: transfers, savings, investments and loans are not spending', () => {
+test('FinanceStore money rules: transfers, savings, investments and loans are not spending', () => {
   const ctx = loadAppScripts(['js/utils.js', 'js/store.js', 'js/data.js']);
-  const S = ctx.KoshStore;
+  const S = ctx.FinanceStore;
   const m = S.monthKey(0);
   S.saveAccount({ id: 'acc_bank', name: 'Bank', openingBalancePaise: 1000000 }); // ₹10,000
   S.saveAccount({ id: 'acc_upi', name: 'UPI', openingBalancePaise: 100000 });   // ₹1,000
@@ -276,7 +276,7 @@ test('no file outside js/store.js reads or writes finance_tracker_data or financ
 
 test('add, edit, delete and undo work for expense and income and update totals', () => {
   const ctx = loadAppScripts(['js/utils.js', 'js/store.js', 'js/data.js']);
-  const S = ctx.KoshStore;
+  const S = ctx.FinanceStore;
   const m = S.monthKey(0);
 
   const exp = ctx.addTransaction({ name: 'Lunch', amount: 250, category: 'food', date: `${m}-05` });
@@ -319,12 +319,12 @@ test('recurring payments catch up 3 missed months, clamp Jan 31, and create no d
   // 3 missed months: Jan 31, Feb 28 (2026 is not leap), Mar 31
   const created = ctx.processDueRecurring('2026-04-05');
   assert.equal(created, 3);
-  const dates = Array.from(ctx.KoshStore.listEntries().map(e => e.date)).sort();
+  const dates = Array.from(ctx.FinanceStore.listEntries().map(e => e.date)).sort();
   assert.deepEqual(dates, ['2026-01-31', '2026-02-28', '2026-03-31']);
 
   // Reopening creates zero duplicates
   assert.equal(ctx.processDueRecurring('2026-04-05'), 0);
-  assert.equal(ctx.KoshStore.listEntries().length, 3);
+  assert.equal(ctx.FinanceStore.listEntries().length, 3);
 
   // Pause prevents future entries
   ctx.toggleRecurringActive(rec.id);
@@ -334,7 +334,7 @@ test('recurring payments catch up 3 missed months, clamp Jan 31, and create no d
   ctx.toggleRecurringActive(rec.id);
   ctx.updateRecurringTransaction(rec.id, { amount: 5500 });
   assert.equal(ctx.processDueRecurring('2026-05-05'), 1);
-  assert.equal(ctx.KoshStore.listEntries().find(e => e.date === '2026-04-30').amountPaise, 550000);
+  assert.equal(ctx.FinanceStore.listEntries().find(e => e.date === '2026-04-30').amountPaise, 550000);
 
   ctx.deleteRecurringTransaction(rec.id);
   assert.equal(ctx.getRecurringTransactions().length, 0);
@@ -342,7 +342,7 @@ test('recurring payments catch up 3 missed months, clamp Jan 31, and create no d
 
 test('monthly totals isolate calendar months and overspending lowers health score', () => {
   const ctx = loadAppScripts(['js/utils.js', 'js/store.js', 'js/data.js']);
-  const S = ctx.KoshStore;
+  const S = ctx.FinanceStore;
   const thisMonth = S.monthKey(0);
   const lastMonth = S.monthKey(1);
 

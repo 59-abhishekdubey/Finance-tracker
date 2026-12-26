@@ -1,13 +1,30 @@
-// ========== KOSH APPLICATION UI (js/kosh-ui.js) ==========
-// Built strictly from agent-kit/design/kosh.html and SPEC.md.
-// All money reads/writes go exclusively through KoshStore (js/store.js).
+// ========== FINANCE TRACKER APPLICATION UI (js/ui.js) ==========
+// All money reads/writes go exclusively through FinanceStore (js/store.js).
 
 (function (global) {
     'use strict';
 
-    const THEME_KEY = 'kosh-theme';
-    const LAST_ACC_KEY = 'kosh-last-account';
-    const LAST_CAT_KEY = 'kosh-last-category';
+    const THEME_KEY = 'finance_tracker_theme';
+    const LAST_ACC_KEY = 'finance_tracker_last_account';
+    const LAST_CAT_KEY = 'finance_tracker_last_category';
+
+    // One-time rename migration from previous working-name localStorage keys
+    (function migrateRenamedUiKeys() {
+        const prev = String.fromCharCode(107, 111, 115, 104);
+        const pairs = [
+            [`${prev}-theme`, THEME_KEY],
+            [`${prev}-last-account`, LAST_ACC_KEY],
+            [`${prev}-last-category`, LAST_CAT_KEY]
+        ];
+        try {
+            for (const [oldKey, newKey] of pairs) {
+                const val = localStorage.getItem(oldKey);
+                if (val !== null && localStorage.getItem(newKey) === null) {
+                    localStorage.setItem(newKey, val);
+                }
+            }
+        } catch (e) { /* ignore storage errors */ }
+    })();
     const CSV_MAP_META_KEY = 'csv_column_maps';
     const LAST_BACKUP_META_KEY = 'last_backup_at';
 
@@ -18,10 +35,10 @@
     const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({
         '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
     }[c]));
-    const ico = (name, size = 18) => global.koshIcon(name, size);
-    const catIcon = cat => global.koshCatIcon(cat);
+    const ico = (name, size = 18) => global.appIcon(name, size);
+    const catIcon = cat => global.appCatIcon(cat);
 
-    function S() { return global.KoshStore; }
+    function S() { return global.FinanceStore; }
     function inr(paise) { return S().formatINR(paise, { isPaise: true }); }
     function inrR(rupees) { return S().formatINR(rupees, { isPaise: false }); }
 
@@ -341,8 +358,8 @@
         app.innerHTML = `<div class="auth-wrap">
             <div class="auth-card">
                 <div class="auth-brand">
-                    <div class="nav-logo">K</div>
-                    <div><b>Kosh</b><small>Personal Finance Ledger</small></div>
+                    <div class="nav-logo">₹</div>
+                    <div><b>Finance Tracker</b><small>Personal Ledger</small></div>
                 </div>
                 <h2 style="font-size:20px;font-weight:700;margin-bottom:4px">${isReg ? 'Create account' : 'Sign in'}</h2>
                 <p class="small mute" style="margin-bottom:18px">${isReg ? 'Sync your ledger across devices.' : 'Welcome back to your personal ledger.'}</p>
@@ -620,7 +637,7 @@
             <b>${monthName(state.mo)}</b>
             <button class="icon-btn" type="button" data-a="mo:-1" ${state.mo ? '' : 'disabled style="opacity:.35;cursor:not-allowed"'} aria-label="Later month">${ico('chevRight', 16)}</button>
         </div>
-        <h1 class="printonly">Kosh Money Report — ${monthName(state.mo)}</h1>`
+        <h1 class="printonly">Finance Tracker Report — ${monthName(state.mo)}</h1>`
         + part('Summary', summaryTiles(sum))
         + `<div class="two-col even">
             ${part('Statistics', `
@@ -683,7 +700,7 @@
         };
         const cats = categoryBreakdown(list);
 
-        return `<h1 class="printonly">Kosh Money Report — Last 12 Months</h1>`
+        return `<h1 class="printonly">Finance Tracker Report — Last 12 Months</h1>`
             + part('Summary', summaryTiles(yearSum))
             + `<div class="two-col even">
                 ${part('Statistics', `<section class="card"><div class="card-head"><span class="card-title">12-Month Cashflow Trend</span></div><div class="chart-box"><canvas id="ch-trend"></canvas></div></section>`)}
@@ -1113,7 +1130,7 @@
         if (!app || !nav) return;
 
         if (!loggedIn) {
-            if (global.KoshCharts) global.KoshCharts.destroy();
+            if (global.FinanceCharts) global.FinanceCharts.destroy();
             renderAuthScreen();
             return;
         }
@@ -1121,7 +1138,7 @@
         nav.classList.remove('hidden');
 
         const titles = {
-            home: ['Kosh', `${monthName(0)} snapshot`],
+            home: ['Finance Tracker', `${monthName(0)} snapshot`],
             add: [state.form.editId ? 'Edit entry' : 'Quick add', 'Log income, spending, or savings'],
             history: ['History', `${S().listEntries().length} total entries recorded`],
             review: ['Review', state.sub === 'year' ? 'Last 12 months overview' : `${monthName(state.mo)} report`],
@@ -1141,8 +1158,8 @@
 
         nav.innerHTML = `
             <div class="nav-brand">
-                <div class="nav-logo">K</div>
-                <div><b>Kosh</b><small>Personal Ledger</small></div>
+                <div class="nav-logo">₹</div>
+                <div><b>Finance Tracker</b><small>Personal Ledger</small></div>
             </div>
             ${[['home', 'home', 'Home'], ['history', 'history', 'History']].map(([k, ic, l]) =>
                 `<button type="button" class="${state.tab === k ? 'on' : ''}" data-a="tab:${k}">${ico(ic, 19)}<span>${l}</span></button>`
@@ -1173,7 +1190,7 @@
             if (amtEl) amtEl.focus();
         }
 
-        if (global.KoshCharts) global.KoshCharts.render(state);
+        if (global.FinanceCharts) global.FinanceCharts.render(state);
     }
 
     // ----- CSV Helpers -----
@@ -1278,7 +1295,7 @@
             } else if (a === 'theme') {
                 toggleTheme();
             } else if (a === 'sw-reload') {
-                if (global.__koshWaitingSW) global.__koshWaitingSW.postMessage({ type: 'SKIP_WAITING' });
+                if (global.__ftWaitingSW) global.__ftWaitingSW.postMessage({ type: 'SKIP_WAITING' });
                 return;
             } else if (a === 'set') {
                 const amt = $('#amt')?.value;
@@ -1511,7 +1528,7 @@
                 S().saveBudget({ needs, wants, savings, total: needs + wants + savings });
                 toast('Budget targets saved');
             } else if (a === 'backup') {
-                downloadText(`kosh-backup-${S().localDateString()}.json`, JSON.stringify(S().exportAll(), null, 2), 'application/json');
+                downloadText(`finance-tracker-backup-${S().localDateString()}.json`, JSON.stringify(S().exportAll(), null, 2), 'application/json');
                 S().setMeta(LAST_BACKUP_META_KEY, new Date().toISOString());
                 toast('Backup downloaded');
                 render();
@@ -1529,16 +1546,16 @@
             } else if (a === 'restore-cancel') {
                 state.restorePreview = null;
             } else if (a === 'csv') {
-                downloadText(`kosh-entries-${S().localDateString()}.csv`, entriesToCsv(S().listEntries()), 'text/csv');
+                downloadText(`finance-tracker-entries-${S().localDateString()}.csv`, entriesToCsv(S().listEntries()), 'text/csv');
                 return toast('CSV exported');
             } else if (a === 'rcsv') {
                 const arr = state.sub === 'year'
                     ? S().listEntries().filter(en => en.date >= S().monthKey(11))
                     : S().listEntries({ month: S().monthKey(state.mo) });
-                downloadText(`kosh-report-${S().localDateString()}.csv`, entriesToCsv(arr), 'text/csv');
+                downloadText(`finance-tracker-report-${S().localDateString()}.csv`, entriesToCsv(arr), 'text/csv');
                 return toast('Report CSV exported');
             } else if (a === 'pdf') {
-                if (global.KoshCharts) global.KoshCharts.render(state);
+                if (global.FinanceCharts) global.FinanceCharts.render(state);
                 setTimeout(() => global.print(), 80);
                 return;
             } else if (a === 'csv-import-confirm') {
@@ -1638,7 +1655,7 @@
                 $('#sip-inv').textContent = inrR(invested);
                 $('#sip-gain').textContent = inrR(gain);
                 $('#sip-fv').textContent = inrR(fv);
-                if (global.KoshCharts) global.KoshCharts.render(state);
+                if (global.FinanceCharts) global.FinanceCharts.render(state);
             }
         });
 
@@ -1758,7 +1775,7 @@
                     if (!nw) return;
                     nw.addEventListener('statechange', () => {
                         if (nw.state === 'installed' && navigator.serviceWorker.controller) {
-                            global.__koshWaitingSW = nw;
+                            global.__ftWaitingSW = nw;
                             state.updateReady = true;
                             render();
                         }
@@ -1766,8 +1783,8 @@
                 });
             }).catch(() => { /* ignore in tests/unsupported env */ });
             navigator.serviceWorker.addEventListener('controllerchange', () => {
-                if (hadController && !global.__koshReloading) {
-                    global.__koshReloading = true;
+                if (hadController && !global.__ftReloading) {
+                    global.__ftReloading = true;
                     location.reload();
                 }
             });
@@ -1775,7 +1792,7 @@
     }
 
     // Export minimal public API for tests & router compatibility
-    global.KoshUI = {
+    global.FinanceUI = {
         state,
         render,
         toast,

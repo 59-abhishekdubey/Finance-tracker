@@ -1,6 +1,6 @@
-# Kosh — Personal Finance Ledger
+# Finance Tracker
 
-Kosh is a local-first personal finance ledger built with vanilla JS, self-hosted Chart.js, Express, and MongoDB. Data lives in IndexedDB (`kosh_db`) on your device first and syncs to MongoDB when signed in and online.
+Finance Tracker is a local-first personal finance ledger built with vanilla JS, self-hosted Chart.js, Express, and MongoDB. Data lives in IndexedDB (`finance_tracker_db`) on your device first and syncs to MongoDB when signed in and online.
 
 ## Quick start
 
@@ -46,9 +46,9 @@ npm test            # Run both
 ## Architecture
 
 - `index.html`, `manifest.webmanifest`, `sw.js`: Installable PWA shell with offline support and update banner.
-- `css/kosh.css`: Light and dark design tokens, mobile floating bottom bar, desktop side menu (`>= 900px`), and print report styles.
+- `css/app.css`: Light and dark design tokens, mobile floating bottom bar, desktop side menu (`>= 900px`), and print report styles.
 - `assets/vendor/chart.umd.min.js`: Self-hosted Chart.js 4.4.1.
 - `js/store.js`: Single IndexedDB data layer (`entries`, `accounts`, `goals`, `recurring`, `budgets`, `people`, `meta`). Amounts are integer paise; dates are local `YYYY-MM-DD`.
-- `js/kosh-ui.js`, `js/kosh-charts.js`, `js/kosh-icons.js`: Home, Quick Add, History, Review (Monthly & 12 Months), and More (Accounts, Goals, Lent & Borrowed, Recurring, Saving & SIP Guide, Advisor, Statement Import, Settings & Backup).
+- `js/ui.js`, `js/charts.js`, `js/icons.js`: Home, Quick Add, History, Review (Monthly & 12 Months), and More (Accounts, Goals, Lent & Borrowed, Recurring, Saving & SIP Guide, Advisor, Statement Import, Settings & Backup).
 - `backend/`: Express auth, budget, transactions, `/api/sync` (last-write-wins with soft deletes, per user), and summary-only `/api/ai/chat`.
 - `api/index.js` + `vercel.json`: Serverless Vercel entry point.

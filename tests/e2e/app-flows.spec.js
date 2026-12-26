@@ -44,7 +44,7 @@ test('T11, T12, T13: Transfers, savings/goals, and loans follow SPEC.md money ru
   await setupAuthedPage(page);
 
   const results = await page.evaluate(() => {
-    const S = KoshStore;
+    const S = FinanceStore;
     const m = S.monthKey(0);
     S.saveAccount({ id: 'acc_bank', name: 'Bank', openingBalancePaise: 1000000 }); // ₹10,000
     S.saveAccount({ id: 'acc_upi', name: 'UPI', openingBalancePaise: 100000 });   // ₹1,000
@@ -92,7 +92,7 @@ test('T15, T16, T18, T19, T24: Backup/restore, CSV dedupe, 1-year perf <1s, prin
 
   // T15: Backup -> wipe -> restore gives identical totals
   const backupCheck = await page.evaluate(async () => {
-    const S = KoshStore;
+    const S = FinanceStore;
     const m = S.monthKey(0);
     S.addEntry({ type: 'income', amount: 12000, category: 'Salary', date: `${m}-01` });
     S.addEntry({ type: 'expense', amount: 450, category: 'Food', note: '<img src=x onerror="window.__xss=1">', date: `${m}-02` });
@@ -112,20 +112,20 @@ test('T15, T16, T18, T19, T24: Backup/restore, CSV dedupe, 1-year perf <1s, prin
   expect(backupCheck.xss).toBe(0);
 
   // T24: HTML note renders as escaped literal text in History
-  await page.evaluate(() => KoshUI.navigate('history'));
+  await page.evaluate(() => FinanceUI.navigate('history'));
   await expect(page.locator('.tx-name').first()).toContainText('<img src=x onerror=');
   expect(await page.evaluate(() => window.__xss || 0)).toBe(0);
 
   // T18: Full year (365 entries) renders 12-month view in under 1 second
   const elapsedMs = await page.evaluate(() => {
-    const S = KoshStore;
+    const S = FinanceStore;
     for (let i = 0; i < 365; i++) {
       const d = new Date();
       d.setDate(d.getDate() - i);
       S.addEntry({ type: i % 10 === 0 ? 'income' : 'expense', amount: 150 + (i % 50), category: 'Food', date: S.localDateString(d) });
     }
     const t0 = performance.now();
-    KoshUI.navigate('review', 'year');
+    FinanceUI.navigate('review', 'year');
     return performance.now() - t0;
   });
   expect(elapsedMs).toBeLessThan(1000);
@@ -143,7 +143,7 @@ test('T22: App opens and saves an entry while offline', async ({ page, context }
   await page.waitForTimeout(300);
   await context.setOffline(true);
 
-  await page.evaluate(() => KoshUI.navigate('add'));
+  await page.evaluate(() => FinanceUI.navigate('add'));
   await page.locator('#amt').fill('99');
   await page.click('.btn-primary[data-a="save"]');
   await expect(page.locator('#sync-badge')).toContainText('Offline');
@@ -154,7 +154,7 @@ test('T22: App opens and saves an entry while offline', async ({ page, context }
 
 test('T16: Importing the same CSV file twice adds nothing the second time', async ({ page }) => {
   await setupAuthedPage(page);
-  await page.evaluate(() => KoshUI.navigate('more', 'import'));
+  await page.evaluate(() => FinanceUI.navigate('more', 'import'));
 
   const csvContent = 'Date,Amount,Description,Type\n2026-12-10,250,Coffee Shop,Debit\n2026-12-11,1500,Freelance Gig,Credit\n';
   const filePayload = { name: 'HDFC-dec.csv', mimeType: 'text/csv', buffer: Buffer.from(csvContent) };
@@ -162,11 +162,11 @@ test('T16: Importing the same CSV file twice adds nothing the second time', asyn
   await page.setInputFiles('#csv-file', filePayload);
   await expect(page.locator('[data-a="csv-import-confirm"]')).toContainText('Import selected (2)');
   await page.click('[data-a="csv-import-confirm"]');
-  expect(await page.evaluate(() => KoshStore.listEntries().length)).toBe(2);
+  expect(await page.evaluate(() => FinanceStore.listEntries().length)).toBe(2);
 
   // Import the exact same file a second time -> 0 selected (both flagged Duplicate)
   await page.setInputFiles('#csv-file', filePayload);
   await expect(page.locator('[data-a="csv-import-confirm"]')).toContainText('Import selected (0)');
   await page.click('[data-a="csv-import-confirm"]');
-  expect(await page.evaluate(() => KoshStore.listEntries().length)).toBe(2);
+  expect(await page.evaluate(() => FinanceStore.listEntries().length)).toBe(2);
 });
