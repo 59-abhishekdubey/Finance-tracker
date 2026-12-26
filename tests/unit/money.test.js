@@ -16,8 +16,8 @@ function createMockLocalStorage() {
   };
 }
 
-function loadAppScripts(files = ['js/utils.js', 'js/data.js']) {
-  const localStorage = createMockLocalStorage();
+function loadAppScripts(files = ['js/utils.js', 'js/data.js'], existingStorage = null) {
+  const localStorage = existingStorage || createMockLocalStorage();
   const context = {
     console: { log() {}, warn() {}, error() {} },
     localStorage,
@@ -110,4 +110,26 @@ test('getSpendingByCategory sums expense entries only', () => {
   assert.equal(result[0].amount, 350);
   assert.equal(result[1].category, 'transport');
   assert.equal(result[1].amount, 100);
+});
+
+test('entry dated 400 days ago survives 3 reloads', () => {
+  const first = loadAppScripts(['js/utils.js', 'js/data.js']);
+  const d = new Date();
+  d.setDate(d.getDate() - 400);
+  const oldDate = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const added = first.addTransaction({
+    name: 'Old Book',
+    amount: 450,
+    category: 'other',
+    date: oldDate
+  });
+  const storage = first.localStorage;
+
+  for (let i = 0; i < 3; i++) {
+    const reloaded = loadAppScripts(['js/utils.js', 'js/data.js'], storage);
+    const found = reloaded.getTransactions().find(t => t.id === added.id);
+    assert.ok(found, `Entry missing on reload ${i + 1}`);
+    assert.equal(found.date, oldDate);
+    assert.equal(found.amount, 450);
+  }
 });

@@ -1,6 +1,6 @@
 // ========== MOCK DATA ==========
 
-// Helper to generate recent dates (relative to today) so cleanOldData doesn't wipe them
+// Helper to generate recent dates (relative to today)
 function _recentDate(daysAgo) {
     const d = new Date();
     d.setDate(d.getDate() - daysAgo);
@@ -255,19 +255,6 @@ function updateBudget(newBudget) {
     saveData(data);
 }
 
-// Clean old data (keep only last 7 days)
-function cleanOldData() {
-    const data = getData();
-    const sevenDaysAgo = new Date();
-    sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);
-    
-    data.transactions = data.transactions.filter(t => 
-        new Date(t.date) >= sevenDaysAgo
-    );
-    
-    saveData(data);
-}
-
 // Reset all data (for testing)
 function resetData() {
     localStorage.removeItem(STORAGE_KEY);
@@ -372,7 +359,6 @@ function getIncomeCategoryIcon(category) {
 
 // ========== INITIALIZE ON LOAD ==========
 initStorage();
-cleanOldData();
 
 // Update existing transaction
 function updateTransaction(id, updates) {
