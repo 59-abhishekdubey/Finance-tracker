@@ -524,6 +524,8 @@
         return updated;
     }
 
+    let lastDeletedEntryId = null;
+
     function deleteEntry(id) {
         const key = String(id);
         const existing = state.entries.get(key);
@@ -534,6 +536,7 @@
             updatedAt: nowIso()
         };
         state.entries.set(key, deleted);
+        lastDeletedEntryId = key;
         putRecord('entries', deleted);
         notify({ type: 'entry:delete', entry: deleted });
         return deleted;
@@ -549,9 +552,15 @@
             updatedAt: nowIso()
         };
         state.entries.set(key, restored);
+        if (lastDeletedEntryId === key) lastDeletedEntryId = null;
         putRecord('entries', restored);
         notify({ type: 'entry:restore', entry: restored });
         return restored;
+    }
+
+    function undoLastDelete() {
+        if (!lastDeletedEntryId) return null;
+        return restoreEntry(lastDeletedEntryId);
     }
 
     // ----- Accounts CRUD & Balance Calculation -----
@@ -934,6 +943,7 @@
         updateEntry,
         deleteEntry,
         restoreEntry,
+        undoLastDelete,
         // Accounts
         listAccounts,
         saveAccount,

@@ -273,3 +273,35 @@ test('no file outside js/store.js reads or writes finance_tracker_data or financ
   }
   assert.deepEqual(offenders, [], `Direct money localStorage access in: ${offenders.join(', ')}`);
 });
+
+test('add, edit, delete and undo work for expense and income and update totals', () => {
+  const ctx = loadAppScripts(['js/utils.js', 'js/store.js', 'js/data.js']);
+  const S = ctx.KoshStore;
+  const m = S.monthKey(0);
+
+  const exp = ctx.addTransaction({ name: 'Lunch', amount: 250, category: 'food', date: `${m}-05` });
+  const inc = ctx.addIncome({ name: 'Freelance', amount: 4000, category: 'freelance', date: `${m}-06` });
+
+  let sum = S.calculateMonthlySummary(m);
+  assert.equal(sum.spentPaise, 25000);
+  assert.equal(sum.incomePaise, 400000);
+
+  ctx.updateTransaction(exp.id, { name: 'Team Lunch', amount: 500 });
+  ctx.updateTransaction(inc.id, { name: 'Freelance Project', amount: 6500 });
+  sum = S.calculateMonthlySummary(m);
+  assert.equal(sum.spentPaise, 50000);
+  assert.equal(sum.incomePaise, 650000);
+
+  ctx.deleteTransaction(exp.id);
+  sum = S.calculateMonthlySummary(m);
+  assert.equal(sum.spentPaise, 0);
+
+  S.undoLastDelete();
+  sum = S.calculateMonthlySummary(m);
+  assert.equal(sum.spentPaise, 50000);
+
+  ctx.deleteTransaction(inc.id);
+  assert.equal(S.calculateMonthlySummary(m).incomePaise, 0);
+  S.restoreEntry(inc.id);
+  assert.equal(S.calculateMonthlySummary(m).incomePaise, 650000);
+});

@@ -441,24 +441,113 @@ function initBudgetChart(spent, budget) {
 function createRecentTransactionsCard(transactions) {
     const card = document.createElement('div');
     card.className = 'chart-card';
-    
-    let listHtml = '<div id="filtered-transactions" class="transaction-list" style="max-height: 300px; overflow-y: auto;">';
-    
+
+    const list = document.createElement('div');
+    list.id = 'filtered-transactions';
+    list.className = 'transaction-list';
+    list.style.cssText = 'max-height: 360px; overflow-y: auto;';
+
     if (transactions?.length) {
-        transactions.slice(0, 10).forEach(t => {
-            const icon = t.category === 'income' ? '💰' : '📍';
+        transactions.forEach(t => {
+            const row = document.createElement('div');
+            row.style.cssText = 'display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: var(--space-md); border-bottom: 1px solid var(--color-border);';
+
+            const info = document.createElement('div');
+            const nameEl = document.createElement('div');
+            nameEl.style.fontWeight = '500';
+            nameEl.textContent = t.name ?? t.note ?? 'Transaction';
+            const metaEl = document.createElement('div');
+            metaEl.style.cssText = 'font-size: 0.875rem; color: var(--color-text-secondary);';
+            metaEl.textContent = t.date ?? getToday();
+            info.appendChild(nameEl);
+            info.appendChild(metaEl);
+
+            const right = document.createElement('div');
+            right.style.cssText = 'display: flex; align-items: center; gap: 8px;';
+            const amtEl = document.createElement('div');
             const fmt = formatCurrency?.(t.amount) ?? '₹' + t.amount;
-            const color = t.type === 'income' ? '#10B981' : '#EF4444';
-            const sign = t.type === 'income' ? '+' : '-';
-            listHtml += `<div style="display: flex; justify-content: space-between; align-items: center; padding: var(--space-md); border-bottom: 1px solid var(--color-border);"><div><div style="font-weight: 500;">${icon} ${t.name ?? 'Transaction'}</div><div style="font-size: 0.875rem; color: var(--color-text-secondary);">${t.date ?? 'Today'}</div></div><div style="font-weight: 600; color: ${color};">${sign}${fmt}</div></div>`;
+            const isIncome = (t.type || t.transactionType) === 'income';
+            amtEl.style.cssText = `font-weight: 600; color: ${isIncome ? '#10B981' : '#EF4444'};`;
+            amtEl.textContent = `${isIncome ? '+' : '-'}${fmt}`;
+
+            const editBtn = document.createElement('button');
+            editBtn.type = 'button';
+            editBtn.textContent = 'Edit';
+            editBtn.className = 'btn btn-sm';
+            editBtn.setAttribute('aria-label', 'Edit entry');
+            editBtn.addEventListener('click', () => {
+                if (typeof showEditTransactionModal === 'function') {
+                    showEditTransactionModal(t);
+                }
+            });
+
+            const delBtn = document.createElement('button');
+            delBtn.type = 'button';
+            delBtn.textContent = 'Delete';
+            delBtn.className = 'btn btn-sm';
+            delBtn.setAttribute('aria-label', 'Delete entry');
+            delBtn.addEventListener('click', () => {
+                deleteTransactionWithUndo(t);
+            });
+
+            right.appendChild(amtEl);
+            right.appendChild(editBtn);
+            right.appendChild(delBtn);
+
+            row.appendChild(info);
+            row.appendChild(right);
+            list.appendChild(row);
         });
     } else {
-        listHtml += '<p style="text-align: center; color: var(--color-text-secondary); padding: var(--space-xl);">No transactions</p>';
+        const empty = document.createElement('p');
+        empty.style.cssText = 'text-align: center; color: var(--color-text-secondary); padding: var(--space-xl);';
+        empty.textContent = 'No transactions';
+        list.appendChild(empty);
     }
-    
-    listHtml += '</div>';
-    card.innerHTML = `<div class="chart-card-header"><h3 class="chart-card-title">Recent Transactions</h3></div>${listHtml}`;
+
+    const header = document.createElement('div');
+    header.className = 'chart-card-header';
+    const title = document.createElement('h3');
+    title.className = 'chart-card-title';
+    title.textContent = 'Recent Transactions';
+    header.appendChild(title);
+
+    card.appendChild(header);
+    card.appendChild(list);
     return card;
+}
+
+function deleteTransactionWithUndo(transaction) {
+    if (!transaction) return;
+    deleteTransaction(transaction.id);
+    if (typeof renderScreen === 'function' && typeof currentScreen !== 'undefined') {
+        renderScreen(currentScreen);
+    }
+    const existingToast = document.getElementById('undo-delete-toast');
+    if (existingToast) existingToast.remove();
+    const toast = document.createElement('div');
+    toast.id = 'undo-delete-toast';
+    toast.setAttribute('role', 'status');
+    toast.style.cssText = 'position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#141B17;color:#F6F4EF;padding:10px 16px;border-radius:999px;display:flex;align-items:center;gap:12px;z-index:9999;font-size:13px;';
+    const msg = document.createElement('span');
+    msg.textContent = 'Entry deleted';
+    const undoBtn = document.createElement('button');
+    undoBtn.type = 'button';
+    undoBtn.textContent = 'Undo';
+    undoBtn.style.cssText = 'background:rgba(255,255,255,0.2);color:#fff;border:0;padding:4px 10px;border-radius:999px;cursor:pointer;font-weight:700;';
+    undoBtn.addEventListener('click', () => {
+        if (typeof KoshStore !== 'undefined') {
+            KoshStore.restoreEntry(transaction.id);
+        }
+        toast.remove();
+        if (typeof renderScreen === 'function' && typeof currentScreen !== 'undefined') {
+            renderScreen(currentScreen);
+        }
+    });
+    toast.appendChild(msg);
+    toast.appendChild(undoBtn);
+    document.body.appendChild(toast);
+    setTimeout(() => toast.remove(), 5000);
 }
 
 // ========== EXPORT FOR GLOBAL USE ==========

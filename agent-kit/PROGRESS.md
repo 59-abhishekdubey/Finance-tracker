@@ -9,7 +9,7 @@ Status: TODO, IN-PROGRESS, DONE, BLOCKED, NEEDS-ME
 | T03 | Remove fake data | DONE |
 | T04 | Correct dates | DONE |
 | T05 | One data layer | DONE |
-| T06 | Edit and delete | TODO |
+| T06 | Edit and delete | DONE |
 | T07 | Recurring payments | TODO |
 | T08 | Monthly totals and health score | TODO |
 | T09 | New phone layout | TODO |
@@ -82,6 +82,15 @@ Plan:
 Files changed: `js/store.js`, `js/data.js`, `js/recurring.js`, `js/analytics.js`, `js/router.js`, `js/sidebar.js`, `index.html`, `tests/unit/money.test.js`, `agent-kit/PROGRESS.md`.
 Proof: `npm test` → exit 0 (13/13 unit tests pass; 0 duplicate top-level functions; 0 direct money localStorage calls outside `js/store.js`; 1/1 Playwright e2e smoke test pass).
 Next: T06 (Edit and delete).
+
+### T06 — Edit and delete (DONE)
+Plan:
+1. Ensure `KoshStore.updateEntry`, `deleteEntry`, `restoreEntry` cleanly support expense and income entries and update monthly totals.
+2. Add `undoLastDelete` helper in `js/store.js` and wire Edit/Delete buttons + undo toast on transaction rows in `js/dashboard.js`.
+3. Add unit tests for add, edit, delete, and undo on both expense and income verifying totals recalculate accurately.
+Files changed: `js/store.js`, `js/dashboard.js`, `tests/unit/money.test.js`, `agent-kit/PROGRESS.md`.
+Proof: `npm test` → exit 0 (14/14 unit tests pass; 1/1 Playwright e2e smoke test pass).
+Next: T07 (Recurring payments).
 
 ## Found along the way
 - Chart.js is loaded from CDN; blocking CDN causes `ReferenceError: Chart is not defined` (handled in T22 by self-hosting Chart.js).
