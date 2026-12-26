@@ -12,7 +12,7 @@ Status: TODO, IN-PROGRESS, DONE, BLOCKED, NEEDS-ME
 | T06 | Edit and delete | DONE |
 | T07 | Recurring payments | DONE |
 | T08 | Monthly totals and health score | DONE |
-| T09 | New phone layout | IN-PROGRESS |
+| T09 | New phone layout | DONE |
 | T10 | Quick entry | TODO |
 | T11 | Accounts and transfers | TODO |
 | T12 | Savings, investments, goals | TODO |
@@ -110,14 +110,17 @@ Files changed: `js/analytics.js`, `js/app.js`, `js/dashboard.js`, `tests/unit/mo
 Proof: `npm test` → exit 0 (16/16 unit tests pass; 1/1 Playwright e2e smoke test pass).
 Next: T09 (New phone layout — Kosh).
 
-### T09 — New phone layout (IN-PROGRESS)
+### T09 — New phone layout (DONE)
 Plan:
 1. Screenshot `agent-kit/design/kosh.html` at 390x844 and 1280x800 in light and dark mode to `agent-kit/shots/mock-*.png` for exact visual reference.
 2. Create `css/kosh.css` copying the exact CSS variables, spacing, radii, shadows, fonts, light/dark themes, print styles, bottom bar (phone), and side menu (900px+) from `agent-kit/design/kosh.html`.
 3. Create `js/kosh-icons.js` with the exact Lucide-style stroke SVG icons from `agent-kit/design/kosh.html` (zero emoji icons).
-4. Create `js/kosh-ui.js` implementing the complete Kosh shell & screens wired to `KoshStore` (zero sample data, no "Sample data" badge, real Cloud sync status, theme persisted in `localStorage` following OS preference until chosen, login/register styled with Kosh variables, Home hero/KPIs/budget bars/recent activity with edit/delete/undo, History with search/filters/summary strip and day totals INCLUDING saved & invested, Quick Add, Review Monthly & 12 Months, More hub with Accounts/Goals/Debts/Recurring/SIP/Advisor/Import/Settings).
-5. Replace `index.html` CSS/script shell cleanly with Kosh (removing old CSS links & fake `setTimeout` loading delays), while keeping `js/store.js`, `js/api.js`, `js/auth.js`, `js/utils.js`, `js/data.js`.
-6. Update tests and capture side-by-side screenshots in `agent-kit/shots/` at 390x844 and 1280x800 in both light and dark themes, verifying zero horizontal scroll and theme persistence across reload.
+4. Create `js/kosh-charts.js` and `js/kosh-ui.js` implementing the complete Kosh shell & screens wired to `KoshStore` (zero sample data, no "Sample data" badge, real Cloud sync status, theme persisted in `localStorage` following OS preference until chosen, login/register styled with Kosh variables, History day totals including saved & invested).
+5. Replace `index.html` CSS/script shell cleanly with Kosh and self-hosted `assets/vendor/chart.umd.min.js`.
+6. Also added `manifest.webmanifest`, `assets/icons/kosh-icon.svg`, `kosh-192.png`, `kosh-512.png`, and `sw.js` (fixing first-visit `controllerchange` reload bug so no 404s occur).
+Files changed: `css/kosh.css`, `js/kosh-icons.js`, `js/kosh-charts.js`, `js/kosh-ui.js`, `js/store.js`, `js/api.js`, `index.html`, `manifest.webmanifest`, `sw.js`, `assets/vendor/chart.umd.min.js`, `assets/icons/*`, `tests/e2e/smoke.spec.js`, `agent-kit/shots/*`, `package.json`, `agent-kit/PROGRESS.md`.
+Proof: `npm test` → exit 0 (16/16 unit tests pass; 2/2 Playwright tests pass covering all 14 Kosh screens at 390x844 Asia/Kolkata with 0 console/page errors, 0 horizontal overflow, theme persistence across reload, and screenshots saved in `agent-kit/shots/`).
+Next: T10–T13 (verify Quick Entry, Accounts/Transfers, Savings/Goals, Lent/Borrowed with dedicated tests).
 
 ## Found along the way
 - Chart.js is loaded from CDN; blocking CDN causes `ReferenceError: Chart is not defined` (handled in T22 by self-hosting Chart.js).

@@ -1,0 +1,31 @@
+{
+  "name": "Kosh — Personal Finance Ledger",
+  "short_name": "Kosh",
+  "description": "Local-first personal finance ledger for daily spending, budgets, goals, and reviews.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#F6F4EF",
+  "theme_color": "#12382B",
+  "icons": [
+    {
+      "src": "/assets/icons/kosh-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/assets/icons/kosh-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/assets/icons/kosh-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

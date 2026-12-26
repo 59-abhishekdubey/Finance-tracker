@@ -475,6 +475,7 @@
             note: String(input.note ?? input.name ?? '').trim().slice(0, 200),
             date: /^\d{4}-\d{2}-\d{2}$/.test(String(input.date || '')) ? input.date : localDateString(),
             personId: input.personId || null,
+            repayDirection: input.repayDirection || null,
             goalId: input.goalId || null,
             recurringId: input.recurringId || null,
             time: input.time || '',
@@ -514,6 +515,7 @@
                 : (updates.name !== undefined ? String(updates.name).trim().slice(0, 200) : existing.note),
             date: updates.date && /^\d{4}-\d{2}-\d{2}$/.test(updates.date) ? updates.date : existing.date,
             personId: updates.personId !== undefined ? updates.personId : existing.personId,
+            repayDirection: updates.repayDirection !== undefined ? updates.repayDirection : existing.repayDirection,
             goalId: updates.goalId !== undefined ? updates.goalId : existing.goalId,
             deletedAt: updates.deletedAt !== undefined ? updates.deletedAt : existing.deletedAt,
             updatedAt: nowIso()
