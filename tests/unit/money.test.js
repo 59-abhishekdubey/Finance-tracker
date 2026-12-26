@@ -341,7 +341,7 @@ test('recurring payments catch up 3 missed months, clamp Jan 31, and create no d
 });
 
 test('monthly totals isolate calendar months and overspending lowers health score', () => {
-  const ctx = loadAppScripts(['js/utils.js', 'js/store.js', 'js/data.js', 'js/analytics.js']);
+  const ctx = loadAppScripts(['js/utils.js', 'js/store.js', 'js/data.js']);
   const S = ctx.KoshStore;
   const thisMonth = S.monthKey(0);
   const lastMonth = S.monthKey(1);
@@ -356,9 +356,7 @@ test('monthly totals isolate calendar months and overspending lowers health scor
   // Overspend needs by 60% (capped at -40) and wants by 20% (-20), zero savings (-20) -> 20
   S.addEntry({ type: 'expense', amount: 8000, category: 'Food', date: `${thisMonth}-02` });
   S.addEntry({ type: 'expense', amount: 3600, category: 'Shopping', date: `${thisMonth}-03` });
-  const score = S.calculateHealthScore(thisMonth);
-  assert.equal(score, 20);
-  assert.equal(ctx.calculateHealthScore({ needs: 8000, wants: 3600, savings: 0 }, ctx.getBudget()), 20);
+  assert.equal(S.calculateHealthScore(thisMonth), 20);
 
   // Meeting savings target restores those 20 points -> 40
   S.addEntry({ type: 'save', amount: 2000, category: 'Savings', date: `${thisMonth}-04` });

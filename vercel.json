@@ -1,15 +1,9 @@
 {
   "version": 2,
-  "buildCommand": "echo 'Static site - no build needed'",
-  "outputDirectory": ".",
-  "env": {
-    "NODE_ENV": "production",
-    "FRONTEND_URL": "@frontend_url"
-  },
   "rewrites": [
     {
       "source": "/api/(.*)",
-      "destination": "/api/$1"
+      "destination": "/api/index.js"
     },
     {
       "source": "/(.*)",
@@ -18,7 +12,7 @@
   ],
   "headers": [
     {
-      "source": "/index.html",
+      "source": "/(index.html|sw.js)",
       "headers": [
         {
           "key": "Cache-Control",
@@ -27,20 +21,29 @@
       ]
     },
     {
-      "source": "/css/(.*)",
+      "source": "/manifest.webmanifest",
       "headers": [
         {
           "key": "Cache-Control",
-          "value": "public, max-age=31536000, immutable"
+          "value": "public, max-age=3600"
         }
       ]
     },
     {
-      "source": "/js/(.*)",
+      "source": "/(css|js)/(.*)",
       "headers": [
         {
           "key": "Cache-Control",
-          "value": "public, max-age=31536000, immutable"
+          "value": "public, max-age=0, must-revalidate"
+        }
+      ]
+    },
+    {
+      "source": "/assets/(.*)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=86400"
         }
       ]
     }

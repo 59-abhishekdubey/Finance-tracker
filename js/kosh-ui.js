@@ -1738,6 +1738,8 @@
     }
 
     async function boot() {
+        // T21: remove any legacy browser-stored AI API key/settings
+        try { localStorage.removeItem('finance_tracker_ai_settings'); } catch (e) { /* ignore */ }
         applySavedTheme();
         bindEvents();
         if (S() && S().ready) {

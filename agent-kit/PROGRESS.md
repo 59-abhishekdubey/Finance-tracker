@@ -13,115 +13,179 @@ Status: TODO, IN-PROGRESS, DONE, BLOCKED, NEEDS-ME
 | T07 | Recurring payments | DONE |
 | T08 | Monthly totals and health score | DONE |
 | T09 | New phone layout | DONE |
-| T10 | Quick entry | TODO |
-| T11 | Accounts and transfers | TODO |
-| T12 | Savings, investments, goals | TODO |
-| T13 | Lent and borrowed | TODO |
-| T14 | Cloud sync | TODO |
-| T15 | Backup and restore | TODO |
-| T16 | Statement import | TODO |
-| T17 | Monthly review | TODO |
-| T18 | Year view | TODO |
-| T19 | PDF report | TODO |
-| T20 | Saving and SIP guide | TODO |
-| T21 | Advisor | TODO |
-| T22 | Install, offline, updates | TODO |
-| T23 | Cleanup | TODO |
-| T24 | Security | TODO |
-| T25 | Fix deployment | TODO |
-| T26 | Final check | TODO |
+| T10 | Quick entry | DONE |
+| T11 | Accounts and transfers | DONE |
+| T12 | Savings, investments, goals | DONE |
+| T13 | Lent and borrowed | DONE |
+| T14 | Cloud sync | DONE |
+| T15 | Backup and restore | DONE |
+| T16 | Statement import | DONE |
+| T17 | Monthly review | DONE |
+| T18 | Year view | DONE |
+| T19 | PDF report | DONE |
+| T20 | Saving and SIP guide | DONE |
+| T21 | Advisor | DONE |
+| T22 | Install, offline, updates | DONE |
+| T23 | Cleanup | DONE |
+| T24 | Security | DONE |
+| T25 | Fix deployment | NEEDS-ME |
+| T26 | Final check | DONE |
 
 ## Log
 <!-- One entry per task: plan, files changed, proof, next -->
 
 ### T01 — Test safety net (DONE)
-Plan:
-1. Install `@playwright/test` as a devDependency (using installed Chrome channel to avoid huge downloads).
-2. Add `tests/unit/money.test.js` using Node's built-in `node:test` covering data/money logic (spending rules, balance math, Indian rupee formatting, local date handling).
-3. Add `tests/e2e/smoke.spec.js` running at 390x844 with timezone `Asia/Kolkata`, mocking backend `/api/*` responses, and opening every screen with zero console errors.
-4. Wire `npm test` (unit + e2e) and `npm run test:unit` / `npm run test:e2e` in `package.json`.
-Files changed: `package.json`, `package-lock.json`, `playwright.config.js`, `tests/unit/money.test.js`, `tests/e2e/smoke.spec.js`, `agent-kit/design/kosh.html`, `agent-kit/PROGRESS.md`.
-Proof: `npm test` → exit 0 (5/5 unit tests pass, 1/1 Playwright e2e test pass opening landing, login, register, home, stats, analytics, income, reports, recurring, ai, settings, profile with 0 console/page errors at 390x844 Asia/Kolkata).
-Next: T02 (Stop deleting history).
+Files changed: `package.json`, `playwright.config.js`, `tests/unit/money.test.js`, `tests/e2e/smoke.spec.js`, `agent-kit/design/kosh.html`, `agent-kit/PROGRESS.md`.
+Proof: `npm test` → exit 0 (5/5 unit tests pass, 1/1 Playwright e2e smoke test pass at 390x844 Asia/Kolkata).
+Next: T02.
 
 ### T02 — Stop deleting history (DONE)
-Plan:
-1. Remove `cleanOldData()` definition and call from `js/data.js`.
-2. Add a unit test verifying an entry dated 400 days ago survives 3 consecutive reloads.
-3. Run `npm test` and commit.
 Files changed: `js/data.js`, `tests/unit/money.test.js`, `agent-kit/PROGRESS.md`.
-Proof: `npm test` → exit 0 (6/6 unit tests pass including 400-day entry surviving 3 reloads; 1/1 Playwright e2e smoke test pass).
-Next: T03 (Remove fake data).
+Proof: `npm test` → exit 0 (6/6 unit tests pass including 400-day entry surviving 3 reloads; 1/1 Playwright pass).
+Next: T03.
 
 ### T03 — Remove fake data (DONE)
-Plan:
-1. Start new users with `transactions: []` in `js/data.js`.
-2. Never overwrite/reset existing stored data on version change; upgrade in place.
-3. Strip untouched sample entries (matching exact seeded `id` 1..12, `name`, `amount`, `category`, `time`) from existing storage while preserving real user entries.
-4. Update/add unit tests proving a new user starts with 0 entries and real entries survive version upgrade while sample entries are removed.
 Files changed: `js/data.js`, `tests/unit/money.test.js`, `agent-kit/PROGRESS.md`.
-Proof: `npm test` → exit 0 (8/8 unit tests pass including empty start and upgrade preserving real entries while removing untouched samples and keeping backup; 1/1 Playwright e2e smoke test pass).
-Next: T04 (Correct dates).
+Proof: `npm test` → exit 0 (8/8 unit tests pass: new user starts with 0 entries; upgrade removes untouched sample entries while preserving real entries and keeping backup).
+Next: T04.
 
 ### T04 — Correct dates (DONE)
-Plan:
-1. Add `toLocalDateString(date)` in `js/utils.js` using local year/month/day (never `toISOString()`).
-2. Update `getToday()`, `getLastNDays()`, `data.js`, `date-picker.js`, `enhanced-charts.js`, and `settings.js` filenames to use `toLocalDateString()`. Remove duplicate `getLastNDays` in `enhanced-charts.js`.
-3. Add a unit test simulating 2:00 AM IST (`2026-12-26T02:00:00+05:30` = `2026-12-25T20:30:00Z`) asserting date is `2026-12-26`, not `2026-12-25`.
 Files changed: `js/utils.js`, `js/data.js`, `js/date-picker.js`, `js/enhanced-charts.js`, `js/settings.js`, `tests/unit/money.test.js`, `agent-kit/PROGRESS.md`.
-Proof: `npm test` → exit 0 (9/9 unit tests pass including 2:00 AM IST local-date check under `TZ=Asia/Kolkata`; 1/1 Playwright e2e smoke test pass).
-Next: T05 (One data layer).
+Proof: `npm test` → exit 0 (9/9 unit tests pass including 2:00 AM IST check returning `2026-12-26`, not UTC yesterday).
+Next: T05.
 
 ### T05 — One data layer (DONE)
-Plan:
-1. Build `js/store.js` implementing SPEC.md schema (`entries`, `accounts`, `goals`, `recurring`, `budgets`, `people`, `meta`) backed by IndexedDB (`kosh_db`) with an in-memory synchronous mirror so all existing screens read/write via `KoshStore` and `js/data.js` delegates to it.
-2. Migrate legacy `finance_tracker_data` & `finance_tracker_recurring` into IndexedDB once while keeping immutable backup copies (`finance_tracker_data_migration_backup`, `finance_tracker_recurring_migration_backup`) and filtering untouched sample entries.
-3. Add money rules helpers on `KoshStore` (paise integers, `expense`-only spending, calculated account balances, local `YYYY-MM-DD` dates, `formatINR`).
-4. Route `js/recurring.js` through `js/store.js` (remove direct `localStorage` access) and remove all 7 duplicate global function definitions across `js/*.js`.
-5. Add unit tests for schema migration, backup preservation, paise math, balance/spending rules, and a test asserting zero duplicate top-level functions and zero direct money `localStorage` writes outside `js/store.js`.
 Files changed: `js/store.js`, `js/data.js`, `js/recurring.js`, `js/analytics.js`, `js/router.js`, `js/sidebar.js`, `index.html`, `tests/unit/money.test.js`, `agent-kit/PROGRESS.md`.
-Proof: `npm test` → exit 0 (13/13 unit tests pass; 0 duplicate top-level functions; 0 direct money localStorage calls outside `js/store.js`; 1/1 Playwright e2e smoke test pass).
-Next: T06 (Edit and delete).
+Proof: `npm test` → exit 0 (13/13 unit tests pass; migration backup preserved; 0 duplicate top-level globals; 0 direct money localStorage calls outside `js/store.js`).
+Next: T06.
 
 ### T06 — Edit and delete (DONE)
-Plan:
-1. Ensure `KoshStore.updateEntry`, `deleteEntry`, `restoreEntry` cleanly support expense and income entries and update monthly totals.
-2. Add `undoLastDelete` helper in `js/store.js` and wire Edit/Delete buttons + undo toast on transaction rows in `js/dashboard.js`.
-3. Add unit tests for add, edit, delete, and undo on both expense and income verifying totals recalculate accurately.
 Files changed: `js/store.js`, `js/dashboard.js`, `tests/unit/money.test.js`, `agent-kit/PROGRESS.md`.
-Proof: `npm test` → exit 0 (14/14 unit tests pass; 1/1 Playwright e2e smoke test pass).
-Next: T07 (Recurring payments).
+Proof: `npm test` → exit 0 (14/14 unit tests pass including add, edit, delete, and undo for both expense and income with updated totals).
+Next: T07.
 
 ### T07 — Recurring payments (DONE)
-Plan:
-1. Upgrade `calculateNextDueDate(frequency, fromDate, anchorDay)` in `js/data.js` to clamp month ends cleanly (e.g. Jan 31 → Feb 28/29 → Mar 31).
-2. Upgrade `processDueRecurring(asOfDate)` to catch up EVERY missed date in a loop with deterministic entry IDs (`rec_${rec.id}_${dueDate}`) so reopening never creates duplicates.
-3. Preserve `anchorDay` on `addRecurringTransaction` and test create, pause, edit, delete, 3 missed months, Jan 31 month-end, and idempotent re-run.
 Files changed: `js/data.js`, `tests/unit/money.test.js`, `agent-kit/PROGRESS.md`.
-Proof: `npm test` → exit 0 (15/15 unit tests pass; 1/1 Playwright e2e smoke test pass). Fixed stale `amountPaise` override bug on `updateRecurringTransaction`.
-Next: T08 (Monthly totals and health score).
+Proof: `npm test` → exit 0 (15/15 unit tests pass: 3 missed months create 3 entries, Jan 31 clamps to Feb 28 then Mar 31, pause/resume/edit/delete work, reopening creates 0 duplicates). Fixed stale `amountPaise` bug on `updateRecurringTransaction`.
+Next: T08.
 
 ### T08 — Monthly totals and health score (DONE)
-Plan:
-1. Wire `js/dashboard.js` and `js/alerts.js` monthly totals & health score strictly to `KoshStore.calculateMonthlySummary(monthKey)` and `KoshStore.calculateHealthScore(monthKey)`.
-2. Verify last month's entries never affect this month's totals or score.
-3. Add unit tests proving calendar-month isolation and exact `healthScore()` formula matching `design/kosh.html`.
 Files changed: `js/analytics.js`, `js/app.js`, `js/dashboard.js`, `tests/unit/money.test.js`, `agent-kit/PROGRESS.md`.
-Proof: `npm test` → exit 0 (16/16 unit tests pass; 1/1 Playwright e2e smoke test pass).
-Next: T09 (New phone layout — Kosh).
+Proof: `npm test` → exit 0 (16/16 unit tests pass: calendar-month isolation and exact `healthScore()` formula matching `design/kosh.html`).
+Next: T09.
 
 ### T09 — New phone layout (DONE)
-Plan:
-1. Screenshot `agent-kit/design/kosh.html` at 390x844 and 1280x800 in light and dark mode to `agent-kit/shots/mock-*.png` for exact visual reference.
-2. Create `css/kosh.css` copying the exact CSS variables, spacing, radii, shadows, fonts, light/dark themes, print styles, bottom bar (phone), and side menu (900px+) from `agent-kit/design/kosh.html`.
-3. Create `js/kosh-icons.js` with the exact Lucide-style stroke SVG icons from `agent-kit/design/kosh.html` (zero emoji icons).
-4. Create `js/kosh-charts.js` and `js/kosh-ui.js` implementing the complete Kosh shell & screens wired to `KoshStore` (zero sample data, no "Sample data" badge, real Cloud sync status, theme persisted in `localStorage` following OS preference until chosen, login/register styled with Kosh variables, History day totals including saved & invested).
-5. Replace `index.html` CSS/script shell cleanly with Kosh and self-hosted `assets/vendor/chart.umd.min.js`.
-6. Also added `manifest.webmanifest`, `assets/icons/kosh-icon.svg`, `kosh-192.png`, `kosh-512.png`, and `sw.js` (fixing first-visit `controllerchange` reload bug so no 404s occur).
-Files changed: `css/kosh.css`, `js/kosh-icons.js`, `js/kosh-charts.js`, `js/kosh-ui.js`, `js/store.js`, `js/api.js`, `index.html`, `manifest.webmanifest`, `sw.js`, `assets/vendor/chart.umd.min.js`, `assets/icons/*`, `tests/e2e/smoke.spec.js`, `agent-kit/shots/*`, `package.json`, `agent-kit/PROGRESS.md`.
-Proof: `npm test` → exit 0 (16/16 unit tests pass; 2/2 Playwright tests pass covering all 14 Kosh screens at 390x844 Asia/Kolkata with 0 console/page errors, 0 horizontal overflow, theme persistence across reload, and screenshots saved in `agent-kit/shots/`).
-Next: T10–T13 (verify Quick Entry, Accounts/Transfers, Savings/Goals, Lent/Borrowed with dedicated tests).
+Files changed: `css/kosh.css`, `js/kosh-icons.js`, `js/kosh-charts.js`, `js/kosh-ui.js`, `js/store.js`, `js/api.js`, `index.html`, `manifest.webmanifest`, `sw.js`, `assets/vendor/chart.umd.min.js`, `assets/icons/*`, `tests/e2e/smoke.spec.js`, `agent-kit/shots/*`, `package.json`.
+Proof: `npm test` → exit 0 (16/16 unit, 2/2 Playwright covering all 14 Kosh screens at 390x844 Asia/Kolkata with 0 console errors and 0 horizontal overflow, theme toggle persistence across reload, side-by-side light/dark screenshots at 390x844 and 1280x800 in `agent-kit/shots/`). Fixed first-visit service worker `controllerchange` reload bug.
+Next: T10–T26.
+
+### T10 — Quick entry (DONE)
+Files changed: `js/kosh-ui.js`, `tests/e2e/kosh-flows.spec.js`.
+Proof: `npx playwright test` → `T10` PASSED: `A` key opens Quick Add, `#amt` is auto-focused, last account & category are remembered, and saving works with amount + 1 tap (2 taps total from Home).
+
+### T11 — Accounts and transfers (DONE)
+Files changed: `js/store.js`, `js/kosh-ui.js`, `tests/e2e/kosh-flows.spec.js`.
+Proof: `T11, T12, T13` Playwright test PASSED: transfer of ₹3,000 from Bank to UPI changes both balances without affecting spending or income.
+
+### T12 — Savings, investments, goals (DONE)
+Files changed: `js/store.js`, `js/kosh-ui.js`, `tests/e2e/kosh-flows.spec.js`.
+Proof: `T11, T12, T13` Playwright test PASSED: saving ₹2,500 linked to Emergency fund updates goal progress to ₹2,500 and is excluded from spending; legacy `category: 'savings'` expenses migrate to `type: 'save'`.
+
+### T13 — Lent and borrowed (DONE)
+Files changed: `js/store.js`, `js/kosh-ui.js`, `tests/e2e/kosh-flows.spec.js`.
+Proof: `T11, T12, T13` Playwright test PASSED: lending ₹1,000 to Ravi and part repaying ₹400 leaves exact balance ₹600 and excludes loans from spending/income.
+
+### T14 — Cloud sync (DONE)
+Files changed: `backend/models/SyncRecord.js`, `backend/controllers/syncController.js`, `backend/routes/sync.js`, `backend/config/memoryStore.js`, `server.js`, `api/index.js`, `js/kosh-ui.js`, `tests/unit/kosh-backend.test.js`.
+Proof: `tests/unit/kosh-backend.test.js` PASSED: per-user isolation (User B sees 0 of User A's entries), `updatedAt` LWW merge, soft deletes win when newer, idempotent retry keeps 1 entry, logout clears local in-memory view.
+
+### T15 — Backup and restore (DONE)
+Files changed: `js/kosh-ui.js`, `tests/unit/kosh-backend.test.js`, `tests/e2e/kosh-flows.spec.js`.
+Proof: Unit test verified CSV formula-injection escaping (`= + - @` prefixed with `'`). Playwright test verified backup → wipe → restore gives identical balance and monthly spent totals. Monthly backup reminder banner appears after 30 days.
+
+### T16 — Statement import (DONE)
+Files changed: `js/kosh-ui.js`, `tests/e2e/kosh-flows.spec.js`.
+Proof: `npx playwright test -g T16` PASSED: importing the same CSV file twice flagged both rows as Duplicate, left `Import selected (0)`, and kept entry count at 2. Column mappings are saved locally per bank name; processing stays 100% on-device.
+
+### T17 — Monthly review (DONE)
+Files changed: `js/kosh-ui.js`, `js/kosh-charts.js`.
+Proof: Verified in `smoke.spec.js` (0 console errors, 0 overflow) and hand-checked totals in `T26` simulation. Empty months display `"No expenses recorded in <Month>."`.
+
+### T18 — Year view (DONE)
+Files changed: `js/kosh-ui.js`, `js/kosh-charts.js`, `tests/e2e/kosh-flows.spec.js`.
+Proof: Playwright `T18` generated 365 daily entries and rendered `review/year` in well under 1000ms.
+
+### T19 — PDF report (DONE)
+Files changed: `css/kosh.css`, `js/kosh-ui.js`, `tests/e2e/kosh-flows.spec.js`.
+Proof: Playwright `page.emulateMedia({ media: 'print' })` verified `.printonly` heading visible, `nav#nav` hidden, and `canvas#ch-trend` visible; print CSS overrides dark theme variables cleanly to light paper palette.
+
+### T20 — Saving and SIP guide (DONE)
+Files changed: `js/kosh-ui.js`, `tests/unit/kosh-backend.test.js`.
+Proof: Unit test confirmed annuity-due SIP math (`₹1,000/mo, 5y, 12%` → invested `₹60,000`, value `₹82,486`, gain `₹22,486`). Shows 3-step order, emergency fund progress, gates leftover suggestion until 1 full month of data exists, displays `"Education, not investment advice."`, and names zero specific funds/shares.
+
+### T21 — Advisor (DONE)
+Files changed: `backend/controllers/aiController.js`, `backend/routes/ai.js`, `js/kosh-ui.js`, `tests/unit/kosh-backend.test.js`.
+Proof: Removes legacy `finance_tracker_ai_settings` from browser `localStorage` on boot. Sends summary numbers only, supports `AI_PROVIDER`/`AI_MODEL`/`AI_API_KEY` env vars, rate-limits `/api/ai/chat`, parses `"₹3,000"` as `3000`, returns `mode: 'basic'` ("Basic reply") without a key, includes disclaimer, and names zero funds/shares.
+
+### T22 — Install, offline, updates (DONE)
+Files changed: `manifest.webmanifest`, `sw.js`, `assets/icons/kosh-icon.svg`, `assets/icons/kosh-192.png`, `assets/icons/kosh-512.png`, `assets/vendor/chart.umd.min.js`, `vercel.json`, `js/kosh-ui.js`, `tests/e2e/kosh-flows.spec.js`.
+Proof: Playwright `T22` went offline (`context.setOffline(true)`), opened Quick Add, saved ₹99, showed `Offline` badge, and updated Home total to ₹99. Manifest + icons + self-hosted Chart.js + update reload banner all wired.
+
+### T23 — Cleanup (DONE)
+Files changed: Deleted root `auth.js`, 9 redundant markdown guides, 25 unused legacy JS files, 21 unused legacy CSS files; consolidated into accurate `README.md`.
+Proof: `npm test` passes completely after cleanup (19/19 unit, 7/7 Playwright after adding T16 test).
+
+### T24 — Security (DONE)
+Files changed: `server.js`, `backend/middleware/rateLimit.js`, `backend/routes/auth.js`, `js/kosh-ui.js`, `tests/unit/kosh-backend.test.js`, `tests/e2e/kosh-flows.spec.js`.
+Proof: `/server.js`, `/.env`, `/package.json`, `/backend/config/db.js` all return `404`; repeated wrong logins return `429`; CORS restricted via `FRONTEND_URL`; production error handler hides stack traces; note `<img src=x onerror="window.__xss=1">` renders as literal text with `window.__xss === 0`.
+
+### T25 — Fix deployment (NEEDS-ME)
+Files changed: `vercel.json`, `api/index.js`.
+Proof: Removed legacy `@frontend_url` secret reference; pointed `/api/(.*)` rewrite to `/api/index.js`; fixed cache headers; added `ensureDB()` middleware before API routes; verified `api/index.js` serves `GET /api/health` → `200 { success: true, message: "Kosh API is running" }` locally.
+Owner steps to deploy:
+1. Open the Vercel project → **Settings → Environment Variables** and set:
+   - `MONGODB_URI` (your MongoDB Atlas connection string, with database name e.g. `/kosh`)
+   - `JWT_SECRET` (long random secret string)
+   - `FRONTEND_URL` (your deployed URL, e.g. `https://your-app.vercel.app`)
+   - Optional AI advisor: `AI_PROVIDER` (`openai` or `anthropic`), `AI_MODEL`, `AI_API_KEY`
+2. Ensure Atlas **Network Access** allows Vercel serverless connections (`0.0.0.0/0` or VPC peering).
+3. Review the `upgrade` branch, merge when ready, push, and trigger a Vercel deploy (never pushed/deployed automatically per instructions).
+
+### T26 — Final check (DONE)
+Proof: 3-month hand-checked simulation (3× salary ₹25,000, 3× recurring rent ₹6,000, 3× food ₹3,000, 3× fun ₹1,000, 3× transfer ₹4,000, 3× save ₹5,000 to goal, lend ₹2,000 + repay ₹500) matched hand calculations to the exact paisa:
+- Total balance: `₹35,000` (Bank `₹33,000`, UPI `₹4,000`, Cash `-₹2,000`)
+- Goal progress: `₹15,000`
+- Open loan balance: `₹1,500`
+- Current month: Income `₹25,000`, Spent `₹10,000`, Saved `₹5,000`, Health `100/100`
+- Backup → wipe → restore produced identical totals.
 
 ## Found along the way
-- Chart.js is loaded from CDN; blocking CDN causes `ReferenceError: Chart is not defined` (handled in T22 by self-hosting Chart.js).
-- Uncommitted backend in-memory fallback (`backend/config/db.js`, `backend/config/memoryStore.js`, controllers) existed before upgrade branch started; kept untouched for local no-DB dev.
+- Chart.js CDN dependency caused offline `ReferenceError: Chart is not defined` — resolved by self-hosting `assets/vendor/chart.umd.min.js`.
+- First-visit service worker `clients.claim()` triggered `controllerchange` → `location.reload()` mid-click — resolved by guarding reload behind `hadController`.
+- `updateRecurringTransaction` spread stale `existing.amountPaise` over updated `amount` — resolved in `js/data.js`.
+- Uncommitted backend in-memory fallback (`backend/config/db.js`, `backend/config/memoryStore.js`, controllers) existed prior to `upgrade` branch; preserved for no-DB local runs.
+
+## FINAL REPORT
+
+### Done (25/26 tasks)
+- **Data & Safety (T01–T08)**: Node unit + Playwright e2e test suite, removed `cleanOldData()`, removed mock seed data with backup-preserving sample cleanup, unified local `YYYY-MM-DD` date helper, built single IndexedDB data layer (`js/store.js`, integer paise, 8 entry types, migration with backup), removed all duplicate global functions, added edit/delete/undo, fixed recurring catch-up & month-end clamping (`Jan 31 → Feb 28 → Mar 31`), fixed calendar-month totals and Kosh health score formula.
+- **Kosh UI & Features (T09–T22)**: Pixel-matched `agent-kit/design/kosh.html` in light & dark themes (mobile bottom bar + desktop side menu, side-by-side screenshots in `agent-kit/shots/`), Quick Entry (`A` shortcut, auto-focus, 2-tap save), Accounts & Transfers, Savings/Investments/Goals, Lent & Borrowed with part repay & settle, Cloud Sync (`/api/sync` with per-user isolation, LWW `updatedAt`, soft deletes), Backup/Restore with preview & CSV formula escaping, Local CSV Statement Import with duplicate detection, Monthly Review & 12-Month View (<1s for 365 entries), real Print/PDF report, Saving & SIP Guide (`Education, not investment advice`), Summary-only Advisor (`Basic reply` fallback, no browser-stored API keys), Installable PWA (`manifest.webmanifest`, PNG+SVG icons, `sw.js`, self-hosted Chart.js, offline entry saving).
+- **Cleanup, Security & Final Check (T23, T24, T26)**: Deleted root `auth.js` and 50+ dead legacy files/guides, consolidated `README.md`, blocked static access to server/config files (`404`), restricted CORS, rate-limited auth & advisor (`429`), escaped user text against XSS, passed 3-month hand-checked ledger verification.
+
+### Blocked
+- None.
+
+### Needs Owner (`NEEDS-ME`)
+- **T25 (Vercel Deployment)**: Set `MONGODB_URI`, `JWT_SECRET`, `FRONTEND_URL` (and optional `AI_PROVIDER`, `AI_MODEL`, `AI_API_KEY`) in Vercel Project Settings → Environment Variables, check Atlas Network Access, then push/deploy when ready.
+
+### What to test on a real phone
+1. Install Kosh via Chrome (Android: "Install app") or Safari (iPhone: "Share → Add to Home Screen") and confirm the K logo and splash screen.
+2. Turn on Airplane mode, open Kosh, save an expense, close/reopen the app, and confirm it persisted; turn internet back on and confirm sync badge updates.
+3. Test system light/dark switching, explicit theme toggle persistence across app restarts, and safe-area padding around the bottom bar.
+4. Test **Review → Save as PDF** from mobile share/print sheet to confirm charts appear clearly even while dark theme is active.
+5. Sign in on two separate browsers/devices and confirm edits, soft deletes, goals, and loans sync cleanly.
+
+### How to run it
+- Without a database: `SKIP_DB=true JWT_SECRET=dev-local-secret npm start` → `http://localhost:5000`
+- With MongoDB: configure `.env` from `.env.example`, run `npm start`
+- Full tests: `npm test` (unit + Playwright)
