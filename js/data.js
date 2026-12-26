@@ -1,134 +1,16 @@
-// ========== MOCK DATA ==========
+// ========== DATA ADAPTER (delegates to js/store.js) ==========
+// All money data lives in FinanceStore (IndexedDB). This file preserves legacy function names
+// while screens migrate to FinanceStore directly.
 
-// Helper to generate recent dates (relative to today) so cleanOldData doesn't wipe them
-function _recentDate(daysAgo) {
-    const d = new Date();
-    d.setDate(d.getDate() - daysAgo);
-    return d.toISOString().split('T')[0];
-}
-
-const mockTransactions = [
-    {
-        id: 1,
-        name: 'Lunch at Cafe Coffee Day',
-        amount: 350,
-        category: 'food',
-        date: _recentDate(0),
-        time: '14:30',
-        type: 'expense'
-    },
-    {
-        id: 2,
-        name: 'Metro Card Recharge',
-        amount: 200,
-        category: 'transport',
-        date: _recentDate(0),
-        time: '09:15',
-        type: 'expense'
-    },
-    {
-        id: 3,
-        name: 'New Headphones',
-        amount: 2500,
-        category: 'shopping',
-        date: _recentDate(1),
-        time: '18:45',
-        type: 'expense'
-    },
-    {
-        id: 4,
-        name: 'Electricity Bill',
-        amount: 1800,
-        category: 'bills',
-        date: _recentDate(1),
-        time: '11:00',
-        type: 'expense'
-    },
-    {
-        id: 5,
-        name: 'Movie Tickets - Dune 2',
-        amount: 600,
-        category: 'entertainment',
-        date: _recentDate(2),
-        time: '20:00',
-        type: 'expense'
-    },
-    {
-        id: 6,
-        name: 'Weekly Groceries',
-        amount: 2400,
-        category: 'food',
-        date: _recentDate(2),
-        time: '17:30',
-        type: 'expense'
-    },
-    {
-        id: 7,
-        name: 'Spotify Premium',
-        amount: 119,
-        category: 'entertainment',
-        date: _recentDate(3),
-        time: '00:01',
-        type: 'expense'
-    },
-    {
-        id: 8,
-        name: 'Coffee with Friends',
-        amount: 450,
-        category: 'food',
-        date: _recentDate(3),
-        time: '10:30',
-        type: 'expense'
-    },
-    {
-        id: 9,
-        name: 'Monthly Savings Transfer',
-        amount: 5000,
-        category: 'savings',
-        date: _recentDate(4),
-        time: '12:00',
-        type: 'expense'
-    },
-    {
-        id: 10,
-        name: 'Uber to Office',
-        amount: 340,
-        category: 'transport',
-        date: _recentDate(4),
-        time: '22:15',
-        type: 'expense'
-    },
-    {
-        id: 11,
-        name: 'Dinner at Restaurant',
-        amount: 1200,
-        category: 'food',
-        date: _recentDate(5),
-        time: '20:00',
-        type: 'expense'
-    },
-    {
-        id: 12,
-        name: 'Internet Bill',
-        amount: 999,
-        category: 'bills',
-        date: _recentDate(6),
-        time: '10:00',
-        type: 'expense'
-    }
-];
-
-// User's monthly budget
 const userBudget = {
     total: 15000,
-    needs: 7500,   // 50%
-    wants: 4500,   // 30%
-    savings: 3000  // 20%
+    needs: 7500,
+    wants: 4500,
+    savings: 3000
 };
 
 // ========== CALCULATIONS ==========
 
-// Calculate spent amounts by type
 function calculateSpent(transactions) {
     const spent = {
         needs: 0,
@@ -136,428 +18,358 @@ function calculateSpent(transactions) {
         savings: 0,
         total: 0
     };
-    
-    transactions.forEach(transaction => {
-        if (transaction.type === 'expense') {
-            const type = getCategoryType(transaction.category);
-            spent[type] += transaction.amount;
-            spent.total += transaction.amount;
+
+    (transactions || []).forEach(transaction => {
+        const type = transaction.type || transaction.transactionType || 'expense';
+        if (type === 'expense') {
+            const bucket = typeof getCategoryType === 'function'
+                ? getCategoryType(transaction.category || 'other')
+                : 'wants';
+            const amount = Number(transaction.amount || 0);
+            if (bucket === 'needs') spent.needs += amount;
+            else if (bucket === 'wants') spent.wants += amount;
+            spent.total += amount;
+        } else if (type === 'save' || type === 'invest') {
+            spent.savings += Number(transaction.amount || 0);
         }
     });
-    
+
     return spent;
 }
 
-// Get today's spending
 function getTodaySpending(transactions) {
     const today = getToday();
-    return transactions
-        .filter(t => t.type === 'expense' && t.date === today)
-        .reduce((sum, t) => sum + t.amount, 0);
+    return (transactions || [])
+        .filter(t => (t.type || t.transactionType) === 'expense' && t.date === today)
+        .reduce((sum, t) => sum + Number(t.amount || 0), 0);
 }
 
-// Get spending for a specific date
 function getSpendingForDate(transactions, date) {
-    return transactions
-        .filter(t => t.type === 'expense' && t.date === date)
-        .reduce((sum, t) => sum + t.amount, 0);
+    return (transactions || [])
+        .filter(t => (t.type || t.transactionType) === 'expense' && t.date === date)
+        .reduce((sum, t) => sum + Number(t.amount || 0), 0);
 }
 
-// ========== LOCAL STORAGE ==========
+// ========== STORAGE DELEGATION TO FinanceStore ==========
 
-const STORAGE_KEY = 'finance_tracker_data';
-const STORAGE_VERSION = '1.1';
-
-// Initialize storage with mock data
 function initStorage() {
-    const stored = localStorage.getItem(STORAGE_KEY);
-    
-    // Reset if no data or version mismatch (stale mock data)
-    if (!stored || JSON.parse(stored).version !== STORAGE_VERSION) {
-        const initialData = {
-            version: STORAGE_VERSION,
-            transactions: mockTransactions,
-            budget: userBudget,
-            lastUpdated: new Date().toISOString()
-        };
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(initialData));
+    if (typeof FinanceStore !== 'undefined') {
+        return FinanceStore.init();
     }
 }
 
-// Get all data from storage
 function getData() {
-    const data = localStorage.getItem(STORAGE_KEY);
-    if (!data) {
-        initStorage();
-        return getData();
-    }
-    return JSON.parse(data);
-}
-
-// Save data to storage
-function saveData(data) {
-    data.lastUpdated = new Date().toISOString();
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
-}
-
-// Get all transactions
-function getTransactions() {
-    const data = getData();
-    // Sort by date (newest first), then by time
-    return data.transactions.sort((a, b) => {
-        if (a.date !== b.date) {
-            return new Date(b.date) - new Date(a.date);
-        }
-        return b.time.localeCompare(a.time);
-    });
-}
-
-// Get budget
-function getBudget() {
-    return getData().budget;
-}
-
-// Add new transaction
-function addTransaction(transaction) {
-    const data = getData();
-    
-    // Create transaction object
-    const newTransaction = {
-        id: Date.now(),
-        name: sanitizeString(transaction.name),
-        amount: parseFloat(transaction.amount),
-        category: transaction.category,
-        date: transaction.date || getToday(),
-        time: new Date().toLocaleTimeString('en-IN', { 
-            hour: '2-digit', 
-            minute: '2-digit' 
-        }),
-        type: 'expense'
+    return {
+        version: '2.0',
+        transactions: getTransactions(),
+        budget: getBudget(),
+        lastUpdated: new Date().toISOString()
     };
-    
-    data.transactions.push(newTransaction);
-    saveData(data);
-    
-    return newTransaction;
 }
 
-// Delete transaction
+function saveData(data) {
+    if (data && data.budget) {
+        updateBudget(data.budget);
+    }
+}
+
+function getTransactions() {
+    return FinanceStore.listEntries().map(FinanceStore.toLegacyTxView);
+}
+
+function getBudget() {
+    const b = FinanceStore.getBudgetRecord();
+    return {
+        total: FinanceStore.fromPaise(b.totalPaise),
+        needs: FinanceStore.fromPaise(b.needsPaise),
+        wants: FinanceStore.fromPaise(b.wantsPaise),
+        savings: FinanceStore.fromPaise(b.savingsPaise)
+    };
+}
+
+function addTransaction(transaction) {
+    const cat = String(transaction.category || 'other').toLowerCase();
+    const inferredType = transaction.type && FinanceStore.VALID_TYPES.has(transaction.type)
+        ? transaction.type
+        : (cat === 'savings' ? 'save' : 'expense');
+
+    const entry = FinanceStore.addEntry({
+        type: inferredType,
+        amount: parseFloat(transaction.amount),
+        category: transaction.category || 'Other',
+        note: sanitizeString(transaction.note || transaction.name || ''),
+        date: transaction.date || getToday(),
+        accountId: transaction.accountId || 'acc_bank',
+        time: transaction.time || new Date().toLocaleTimeString('en-IN', {
+            hour: '2-digit',
+            minute: '2-digit'
+        })
+    });
+    return FinanceStore.toLegacyTxView(entry);
+}
+
 function deleteTransaction(id) {
-    const data = getData();
-    data.transactions = data.transactions.filter(t => t.id !== id);
-    saveData(data);
+    return FinanceStore.deleteEntry(id);
 }
 
-// Update budget
+function updateTransaction(id, updates) {
+    const updated = FinanceStore.updateEntry(id, {
+        ...(updates.name !== undefined && { note: sanitizeString(updates.name) }),
+        ...(updates.note !== undefined && { note: sanitizeString(updates.note) }),
+        ...(updates.amount !== undefined && { amount: parseFloat(updates.amount) }),
+        ...(updates.category !== undefined && { category: updates.category }),
+        ...(updates.date !== undefined && { date: updates.date }),
+        ...(updates.type !== undefined && { type: updates.type }),
+        ...(updates.accountId !== undefined && { accountId: updates.accountId })
+    });
+    return updated ? FinanceStore.toLegacyTxView(updated) : null;
+}
+
 function updateBudget(newBudget) {
-    const data = getData();
-    data.budget = newBudget;
-    saveData(data);
+    return FinanceStore.saveBudget(newBudget);
 }
 
-// Clean old data (keep only last 7 days)
-function cleanOldData() {
-    const data = getData();
-    const sevenDaysAgo = new Date();
-    sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);
-    
-    data.transactions = data.transactions.filter(t => 
-        new Date(t.date) >= sevenDaysAgo
-    );
-    
-    saveData(data);
-}
-
-// Reset all data (for testing)
 function resetData() {
-    localStorage.removeItem(STORAGE_KEY);
-    initStorage();
+    FinanceStore.clearInMemoryForLogout();
 }
 
 // ========== INCOME FUNCTIONS ==========
 
-// Add income transaction
 function addIncome(income) {
-    const data = getData();
-    
-    const newIncome = {
-        id: Date.now(),
-        name: income.name,
+    const entry = FinanceStore.addEntry({
+        type: 'income',
         amount: parseFloat(income.amount),
-        category: income.category,
+        category: income.category || 'Salary',
+        note: String(income.note || income.name || '').trim(),
         date: income.date || getToday(),
-        time: income.time || new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' }),
-        note: income.note || '',
-        transactionType: 'income',
-        type: 'income'
-    };
-    
-    data.transactions.push(newIncome);
-    saveData(data);
-    
-    return newIncome;
+        accountId: income.accountId || 'acc_bank',
+        time: income.time || new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })
+    });
+    return FinanceStore.toLegacyTxView(entry);
 }
 
-// Get income transactions only
 function getIncomeTransactions() {
-    const transactions = getTransactions();
-    return transactions.filter(t => t.transactionType === 'income');
+    return getTransactions().filter(t => t.type === 'income');
 }
 
-// Get expense transactions only
 function getExpenseTransactions() {
-    const transactions = getTransactions();
-    return transactions.filter(t => t.transactionType !== 'income');
+    return getTransactions().filter(t => t.type === 'expense');
 }
 
-// Calculate total income
 function calculateTotalIncome(transactions = null) {
-    if (!transactions) {
-        transactions = getIncomeTransactions();
-    }
-    
-    return transactions.reduce((sum, t) => sum + t.amount, 0);
+    const list = transactions || getIncomeTransactions();
+    return list.reduce((sum, t) => sum + Number(t.amount || 0), 0);
 }
 
-// Calculate net income (Income - Expenses)
 function calculateNetIncome() {
     const allTransactions = getTransactions();
     const income = calculateTotalIncome();
     const expenses = calculateSpent(allTransactions).total;
-    
     return income - expenses;
 }
 
-// Get income by category
 function getIncomeByCategory(transactions = null) {
-    if (!transactions) {
-        transactions = getIncomeTransactions();
-    }
-    
+    const list = transactions || getIncomeTransactions();
     const categoryMap = {};
-    
-    transactions.forEach(transaction => {
+    list.forEach(transaction => {
         const category = transaction.category;
         if (!categoryMap[category]) {
             categoryMap[category] = {
-                category: category,
+                category,
                 amount: 0,
                 count: 0,
                 color: getIncomeCategoryColor(category),
                 icon: getIncomeCategoryIcon(category)
             };
         }
-        categoryMap[category].amount += transaction.amount;
+        categoryMap[category].amount += Number(transaction.amount || 0);
         categoryMap[category].count++;
     });
-    
     return Object.values(categoryMap).sort((a, b) => b.amount - a.amount);
 }
 
-// Get income category icon
 function getIncomeCategoryIcon(category) {
     const icons = {
-        'salary': '💼',
-        'freelance': '💻',
-        'business': '🏢',
-        'investment': '📈',
-        'gift': '🎁',
-        'refund': '↩️',
-        'rental': '🏠',
-        'other': '💰'
+        salary: 'S',
+        freelance: 'F',
+        business: 'B',
+        investment: 'I',
+        gift: 'G',
+        refund: 'R',
+        rental: 'H',
+        other: 'O'
     };
-    
-    return icons[category] || '💰';
-}
-
-// ========== INITIALIZE ON LOAD ==========
-initStorage();
-cleanOldData();
-
-// Update existing transaction
-function updateTransaction(id, updates) {
-    const data = getData();
-    const transaction = data.transactions.find(t => t.id === id);
-    
-    if (transaction) {
-        // Update fields
-        if (updates.name) transaction.name = sanitizeString(updates.name);
-        if (updates.amount) transaction.amount = parseFloat(updates.amount);
-        if (updates.category) transaction.category = updates.category;
-        if (updates.date) transaction.date = updates.date;
-        
-        saveData(data);
-        return transaction;
-    }
-    
-    return null;
+    return icons[category] || 'O';
 }
 
 // ========== RECURRING TRANSACTIONS ==========
 
-const RECURRING_STORAGE_KEY = 'finance_tracker_recurring';
-
-// Get all recurring transactions
 function getRecurringTransactions() {
-    const data = localStorage.getItem(RECURRING_STORAGE_KEY);
-    return data ? JSON.parse(data) : [];
+    return FinanceStore.listRecurring();
 }
 
-// Save recurring transactions
 function saveRecurringTransactions(recurring) {
-    localStorage.setItem(RECURRING_STORAGE_KEY, JSON.stringify(recurring));
+    FinanceStore.replaceAllRecurring(recurring);
 }
 
-// Add recurring transaction
 function addRecurringTransaction(recurringData) {
-    const recurring = getRecurringTransactions();
-    
-    const newRecurring = {
-        id: Date.now(),
+    const startDate = recurringData.startDate || getToday();
+    const parts = String(startDate).split('-').map(Number);
+    const anchorDay = parts.length === 3 ? parts[2] : 1;
+    return FinanceStore.saveRecurring({
         ...recurringData,
-        createdAt: new Date().toISOString(),
+        frequency: recurringData.frequency || 'monthly',
+        startDate,
+        anchorDay,
         lastProcessed: null,
-        nextDue: calculateNextDueDate(recurringData.frequency, recurringData.startDate),
-        isActive: true
-    };
-    
-    recurring.push(newRecurring);
-    saveRecurringTransactions(recurring);
-    
-    return newRecurring;
+        nextDue: startDate,
+        isActive: recurringData.isActive !== false
+    });
 }
 
-// Calculate next due date
-function calculateNextDueDate(frequency, fromDate) {
-    const date = new Date(fromDate);
-    
-    switch(frequency) {
-        case 'daily':
-            date.setDate(date.getDate() + 1);
-            break;
-        case 'weekly':
-            date.setDate(date.getDate() + 7);
-            break;
-        case 'biweekly':
-            date.setDate(date.getDate() + 14);
-            break;
-        case 'monthly':
-            date.setMonth(date.getMonth() + 1);
-            break;
-        case 'quarterly':
-            date.setMonth(date.getMonth() + 3);
-            break;
-        case 'yearly':
-            date.setFullYear(date.getFullYear() + 1);
-            break;
+function daysInMonth(year, monthIndex) {
+    return new Date(year, monthIndex + 1, 0).getDate();
+}
+
+function calculateNextDueDate(frequency, fromDate, anchorDay = null) {
+    const parts = String(fromDate).split('-').map(Number);
+    let year, month, day;
+    if (parts.length === 3 && parts.every(n => !Number.isNaN(n))) {
+        [year, month, day] = parts;
+        month -= 1; // 0-indexed
+    } else {
+        const d = new Date(fromDate);
+        year = d.getFullYear();
+        month = d.getMonth();
+        day = d.getDate();
     }
-    
-    return date.toISOString().split('T')[0];
+    const desiredDay = anchorDay || day;
+
+    switch (frequency) {
+        case 'daily': {
+            const d = new Date(year, month, day + 1);
+            return toLocalDateString(d);
+        }
+        case 'weekly': {
+            const d = new Date(year, month, day + 7);
+            return toLocalDateString(d);
+        }
+        case 'biweekly': {
+            const d = new Date(year, month, day + 14);
+            return toLocalDateString(d);
+        }
+        case 'monthly': {
+            const targetMonth = month + 1;
+            const d = new Date(year, targetMonth, 1);
+            const maxDay = daysInMonth(d.getFullYear(), d.getMonth());
+            return toLocalDateString(new Date(d.getFullYear(), d.getMonth(), Math.min(desiredDay, maxDay)));
+        }
+        case 'quarterly': {
+            const targetMonth = month + 3;
+            const d = new Date(year, targetMonth, 1);
+            const maxDay = daysInMonth(d.getFullYear(), d.getMonth());
+            return toLocalDateString(new Date(d.getFullYear(), d.getMonth(), Math.min(desiredDay, maxDay)));
+        }
+        case 'yearly': {
+            const nextYear = year + 1;
+            const maxDay = daysInMonth(nextYear, month);
+            return toLocalDateString(new Date(nextYear, month, Math.min(desiredDay, maxDay)));
+        }
+        default: {
+            const d = new Date(year, month + 1, 1);
+            const maxDay = daysInMonth(d.getFullYear(), d.getMonth());
+            return toLocalDateString(new Date(d.getFullYear(), d.getMonth(), Math.min(desiredDay, maxDay)));
+        }
+    }
 }
 
-// Get frequency label
 function getFrequencyLabel(frequency) {
     const labels = {
-        'daily': 'Daily',
-        'weekly': 'Weekly',
-        'biweekly': 'Every 2 Weeks',
-        'monthly': 'Monthly',
-        'quarterly': 'Every 3 Months',
-        'yearly': 'Yearly'
+        daily: 'Daily',
+        weekly: 'Weekly',
+        biweekly: 'Every 2 Weeks',
+        monthly: 'Monthly',
+        quarterly: 'Every 3 Months',
+        yearly: 'Yearly'
     };
-    
     return labels[frequency] || frequency;
 }
 
-// Update recurring transaction
 function updateRecurringTransaction(id, updates) {
-    const recurring = getRecurringTransactions();
-    const index = recurring.findIndex(r => r.id === id);
-    
-    if (index !== -1) {
-        recurring[index] = { ...recurring[index], ...updates };
-        saveRecurringTransactions(recurring);
-        return recurring[index];
+    const existing = FinanceStore.listRecurring().find(r => r.id === String(id));
+    if (!existing) return null;
+    const merged = { ...existing, ...updates, id: existing.id };
+    if (updates.amount !== undefined && updates.amountPaise === undefined) {
+        delete merged.amountPaise;
     }
-    
-    return null;
+    return FinanceStore.saveRecurring(merged);
 }
 
-// Delete recurring transaction
 function deleteRecurringTransaction(id) {
-    let recurring = getRecurringTransactions();
-    recurring = recurring.filter(r => r.id !== id);
-    saveRecurringTransactions(recurring);
+    return FinanceStore.deleteRecurring(id);
 }
 
-// Toggle recurring transaction active status
 function toggleRecurringActive(id) {
-    const recurring = getRecurringTransactions();
-    const index = recurring.findIndex(r => r.id === id);
-    
-    if (index !== -1) {
-        recurring[index].isActive = !recurring[index].isActive;
-        saveRecurringTransactions(recurring);
-        return recurring[index];
-    }
-    
-    return null;
+    const existing = FinanceStore.listRecurring().find(r => r.id === String(id));
+    if (!existing) return null;
+    return FinanceStore.saveRecurring({ ...existing, isActive: !existing.isActive });
 }
 
-// Process due recurring transactions
-function processDueRecurring() {
+function processDueRecurring(asOfDate = getToday()) {
     const recurring = getRecurringTransactions();
-    const today = getToday();
     let processedCount = 0;
-    
+
     recurring.forEach(rec => {
         if (!rec.isActive) return;
-        
-        // Check if due
-        if (rec.nextDue <= today) {
-            // Create transaction
-            const transaction = {
-                name: rec.name,
-                amount: rec.amount,
-                category: rec.category,
-                date: today,
-                note: `Recurring: ${getFrequencyLabel(rec.frequency)}`,
-                transactionType: rec.transactionType || 'expense',
-                type: rec.type || getCategoryType(rec.category)
-            };
-            
-            if (rec.transactionType === 'income') {
-                addIncome(transaction);
-            } else {
-                addTransaction(transaction);
+        const startParts = String(rec.startDate || rec.nextDue || asOfDate).split('-').map(Number);
+        const anchorDay = rec.anchorDay || (startParts.length === 3 ? startParts[2] : 1);
+        let due = rec.nextDue || rec.startDate;
+        let lastProcessed = rec.lastProcessed || null;
+        let safety = 0;
+
+        while (due && due <= asOfDate && safety < 120) {
+            safety++;
+            const entryId = `rec_${rec.id}_${due}`;
+            if (!FinanceStore.getEntry(entryId)) {
+                const entryType = rec.transactionType === 'income'
+                    ? 'income'
+                    : (rec.type && FinanceStore.VALID_TYPES.has(rec.type) ? rec.type : 'expense');
+                FinanceStore.addEntry({
+                    id: entryId,
+                    type: entryType,
+                    amount: parseFloat(rec.amount),
+                    category: rec.category || 'Bills',
+                    note: `${rec.name} (Recurring: ${getFrequencyLabel(rec.frequency)})`,
+                    date: due,
+                    accountId: rec.accountId || 'acc_bank',
+                    recurringId: rec.id
+                });
+                processedCount++;
             }
-            
-            // Update recurring record
-            rec.lastProcessed = today;
-            rec.nextDue = calculateNextDueDate(rec.frequency, today);
-            processedCount++;
+            lastProcessed = due;
+            due = calculateNextDueDate(rec.frequency || 'monthly', due, anchorDay);
+        }
+
+        if (lastProcessed && (lastProcessed !== rec.lastProcessed || due !== rec.nextDue)) {
+            FinanceStore.saveRecurring({
+                ...rec,
+                anchorDay,
+                lastProcessed,
+                nextDue: due
+            });
         }
     });
-    
-    if (processedCount > 0) {
-        saveRecurringTransactions(recurring);
-    }
-    
+
     return processedCount;
 }
 
-// Get upcoming recurring transactions (next 7 days)
 function getUpcomingRecurring() {
-    const recurring = getRecurringTransactions();
-    const today = new Date();
-    const next7Days = new Date();
-    next7Days.setDate(next7Days.getDate() + 7);
-    
-    return recurring
-        .filter(r => r.isActive)
-        .filter(r => {
-            const dueDate = new Date(r.nextDue);
-            return dueDate >= today && dueDate <= next7Days;
-        })
-        .sort((a, b) => new Date(a.nextDue) - new Date(b.nextDue));
+    const today = getToday();
+    const d = new Date();
+    d.setDate(d.getDate() + 7);
+    const next7 = toLocalDateString(d);
+
+    return getRecurringTransactions()
+        .filter(r => r.isActive && r.nextDue >= today && r.nextDue <= next7)
+        .sort((a, b) => a.nextDue.localeCompare(b.nextDue));
 }

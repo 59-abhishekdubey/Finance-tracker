@@ -1,0 +1,11 @@
+# Exclude non-production files from Vercel deployment uploads
+agent-kit/
+tests/
+test-results/
+playwright-report/
+.env
+.env.*
+*.log
+.git/
+playwright.config.js
+README.md

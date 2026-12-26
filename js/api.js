@@ -1,15 +1,8 @@
 // ========== API CLIENT ==========
 // Communicates with backend server
 
-// Dynamically set API URL based on environment
-const API_URL = (() => {
-    // In development: use localhost
-    if (globalThis.window?.location.hostname === 'localhost') {
-        return 'http://localhost:5000/api';
-    }
-    // In production (Vercel): use relative path to same origin
-    return '/api';
-})();
+// Dynamically set API URL based on environment (same origin works everywhere)
+const API_URL = '/api';
 
 // Get auth token
 function getAuthToken() {
@@ -142,12 +135,9 @@ async function apiUpdateBudget(budget) {
 
 // ========== AI API ==========
 
-async function apiAIChat(message, userData, conversationHistory) {
-    const data = await apiRequest('/ai/chat', {
+async function apiAIChat(message, summary) {
+    return apiRequest('/ai/chat', {
         method: 'POST',
-        body: JSON.stringify({ message, userData, conversationHistory })
+        body: JSON.stringify({ message, summary })
     });
-    return data.message;
 }
-
-console.log('✅ API client loaded');

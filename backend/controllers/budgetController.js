@@ -1,10 +1,29 @@
 const Budget = require('../models/Budget');
+const { isDBConnected } = require('../config/db');
+const { store, createId } = require('../config/memoryStore');
 
 // @route   GET /api/budget
 // @desc    Get user's budget
 // @access  Private
 exports.getBudget = async (req, res) => {
     try {
+        if (!isDBConnected()) {
+            let budget = store.budgets.get(req.userId);
+            if (!budget) {
+                budget = {
+                    _id: createId(),
+                    userId: req.userId,
+                    total: 15000,
+                    needs: 7500,
+                    wants: 4500,
+                    savings: 3000,
+                    savingsGoal: 3000
+                };
+                store.budgets.set(req.userId, budget);
+            }
+            return res.json({ success: true, budget });
+        }
+
         let budget = await Budget.findOne({ userId: req.userId });
         
         // Create default budget if doesn't exist
@@ -57,7 +76,42 @@ exports.updateBudget = async (req, res) => {
             });
         }
         
+        if (!isDBConnected()) {
+            const budget = {
+                _id: store.budgets.get(req.userId)?._id || createId(),
+                userId: req.userId,
+                total,
+                needs,
+                wants,
+                savings,
+                savingsGoal: savingsGoal || savings
+            };
+            store.budgets.set(req.userId, budget);
+            return res.json({
+                success: true,
+                message: 'Budget updated successfully',
+                budget
+            });
+        }
+
         // Update or create
+        if (!isDBConnected()) {
+            let budget = store.budgets.get(req.userId);
+            if (!budget) {
+                budget = {
+                    _id: createId(),
+                    userId: req.userId,
+                    total: 15000,
+                    needs: 7500,
+                    wants: 4500,
+                    savings: 3000,
+                    savingsGoal: 3000
+                };
+                store.budgets.set(req.userId, budget);
+            }
+            return res.json({ success: true, budget });
+        }
+
         let budget = await Budget.findOne({ userId: req.userId });
         
         if (budget) {

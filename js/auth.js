@@ -70,5 +70,3 @@ function checkAuth() {
     
     return true;
 }
-
-console.log('✅ Auth module loaded');

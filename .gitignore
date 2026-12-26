@@ -42,6 +42,9 @@ logs/
 *.log
 tmp/
 temp/
+test-results/
+playwright-report/
+agent-kit/
 
 # ===================================
 # API KEYS & SECRETS

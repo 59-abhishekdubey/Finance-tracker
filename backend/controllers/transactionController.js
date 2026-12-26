@@ -1,4 +1,6 @@
 const Transaction = require('../models/Transaction');
+const { isDBConnected } = require('../config/db');
+const { store, createId } = require('../config/memoryStore');
 
 // @route   GET /api/transactions
 // @desc    Get all transactions for logged-in user
@@ -7,6 +9,21 @@ exports.getTransactions = async (req, res) => {
     try {
         const { startDate, endDate, category, type } = req.query;
         
+        if (!isDBConnected()) {
+            let transactions = [...store.transactions.values()].filter(t => t.userId === req.userId);
+            if (startDate && endDate) {
+                transactions = transactions.filter(t => t.date >= startDate && t.date <= endDate);
+            }
+            if (category) transactions = transactions.filter(t => t.category === category);
+            if (type) transactions = transactions.filter(t => t.transactionType === type);
+            transactions.sort((a, b) => (b.date || '').localeCompare(a.date || '') || b.createdAt - a.createdAt);
+            return res.json({
+                success: true,
+                count: transactions.length,
+                transactions: transactions.slice(0, 1000)
+            });
+        }
+
         // Build query
         const query = { userId: req.userId };
         
@@ -56,6 +73,26 @@ exports.createTransaction = async (req, res) => {
             });
         }
         
+        if (!isDBConnected()) {
+            const transaction = {
+                _id: createId(),
+                userId: req.userId,
+                amount,
+                category,
+                transactionType,
+                budgetType: budgetType || 'wants',
+                description: description || '',
+                date,
+                createdAt: new Date()
+            };
+            store.transactions.set(transaction._id, transaction);
+            return res.status(201).json({
+                success: true,
+                message: 'Transaction created successfully',
+                transaction
+            });
+        }
+
         const transaction = await Transaction.create({
             userId: req.userId,
             amount,
@@ -86,6 +123,25 @@ exports.createTransaction = async (req, res) => {
 // @access  Private
 exports.updateTransaction = async (req, res) => {
     try {
+        if (!isDBConnected()) {
+            const transaction = store.transactions.get(req.params.id);
+            if (!transaction || transaction.userId !== req.userId) {
+                return res.status(404).json({
+                    success: false,
+                    error: 'Transaction not found'
+                });
+            }
+            const allowedUpdates = ['amount', 'category', 'transactionType', 'budgetType', 'description', 'date'];
+            allowedUpdates.forEach(field => {
+                if (req.body[field] !== undefined) transaction[field] = req.body[field];
+            });
+            return res.json({
+                success: true,
+                message: 'Transaction updated successfully',
+                transaction
+            });
+        }
+
         const transaction = await Transaction.findOne({ 
             _id: req.params.id, 
             userId: req.userId 
@@ -128,6 +184,21 @@ exports.updateTransaction = async (req, res) => {
 // @access  Private
 exports.deleteTransaction = async (req, res) => {
     try {
+        if (!isDBConnected()) {
+            const transaction = store.transactions.get(req.params.id);
+            if (!transaction || transaction.userId !== req.userId) {
+                return res.status(404).json({
+                    success: false,
+                    error: 'Transaction not found'
+                });
+            }
+            store.transactions.delete(req.params.id);
+            return res.json({
+                success: true,
+                message: 'Transaction deleted successfully'
+            });
+        }
+
         const transaction = await Transaction.findOneAndDelete({ 
             _id: req.params.id, 
             userId: req.userId 
