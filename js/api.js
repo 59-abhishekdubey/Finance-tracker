@@ -135,12 +135,9 @@ async function apiUpdateBudget(budget) {
 
 // ========== AI API ==========
 
-async function apiAIChat(message, userData, conversationHistory) {
-    const data = await apiRequest('/ai/chat', {
+async function apiAIChat(message, summary) {
+    return apiRequest('/ai/chat', {
         method: 'POST',
-        body: JSON.stringify({ message, userData, conversationHistory })
+        body: JSON.stringify({ message, summary })
     });
-    return data.message;
 }
-
-console.log('✅ API client loaded');
