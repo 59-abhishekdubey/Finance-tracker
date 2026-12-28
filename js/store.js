@@ -963,6 +963,22 @@
         for (const name of ['entries', 'accounts', 'goals', 'recurring', 'budgets', 'people']) {
             state[name].clear();
         }
+        state.meta.delete('last_sync_at');
+        seedDefaultAccountsAndBudget();
+        notify({ type: 'logout' });
+    }
+
+    async function clearAllForLogout() {
+        for (const name of ['entries', 'accounts', 'goals', 'recurring', 'budgets', 'people']) {
+            state[name].clear();
+            if (db) {
+                await clearIdbStore(name);
+            }
+        }
+        state.meta.delete('last_sync_at');
+        if (db) {
+            await deleteRecord('meta', 'last_sync_at');
+        }
         seedDefaultAccountsAndBudget();
         notify({ type: 'logout' });
     }
@@ -1026,6 +1042,7 @@
         exportAll,
         replaceAll,
         clearInMemoryForLogout,
+        clearAllForLogout,
         // Migration helper (exposed for tests)
         migrateLegacyLocalStorage
     };

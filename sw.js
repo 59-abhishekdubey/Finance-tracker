@@ -1,5 +1,5 @@
 /* Finance Tracker Service Worker — offline-first app shell with safe update prompt */
-const CACHE_NAME = 'finance-tracker-shell-v2';
+const CACHE_NAME = 'finance-tracker-shell-v3';
 const APP_SHELL = [
   '/',
   '/index.html',
