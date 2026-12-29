@@ -1,5 +1,10 @@
 {
   "version": 2,
+  "functions": {
+    "api/index.js": {
+      "includeFiles": "{index.html,sw.js,manifest.webmanifest,css/**,js/**,assets/**}"
+    }
+  },
   "routes": [
     {
       "src": "/(.*)",
@@ -21,47 +26,8 @@
       "continue": true
     },
     {
-      "src": "/(index\\.html)?$",
-      "headers": {
-        "Cache-Control": "no-cache, no-store, must-revalidate"
-      },
-      "continue": true
-    },
-    {
-      "src": "/manifest\\.webmanifest",
-      "headers": {
-        "Cache-Control": "public, max-age=3600"
-      },
-      "continue": true
-    },
-    {
-      "src": "/(css|js)/(.*)",
-      "headers": {
-        "Cache-Control": "public, max-age=0, must-revalidate"
-      },
-      "continue": true
-    },
-    {
-      "src": "/assets/(.*)",
-      "headers": {
-        "Cache-Control": "public, max-age=86400"
-      },
-      "continue": true
-    },
-    {
-      "src": "/(package\\.json|package-lock\\.json|server\\.js|vercel\\.json|playwright\\.config\\.js|README\\.md|\\.env.*|\\.vercelignore|\\.gitignore|backend/.*|tests/.*|agent-kit/.*)",
-      "dest": "/api/index.js"
-    },
-    {
-      "src": "/api/(.*)",
-      "dest": "/api/index.js"
-    },
-    {
-      "handle": "filesystem"
-    },
-    {
       "src": "/(.*)",
-      "dest": "/index.html"
+      "dest": "/api/index.js"
     }
   ]
 }
