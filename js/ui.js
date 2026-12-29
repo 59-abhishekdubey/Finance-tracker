@@ -8,6 +8,7 @@
     const LAST_ACC_KEY = 'finance_tracker_last_account';
     const LAST_CAT_KEY = 'finance_tracker_last_category';
     const TOUR_DONE_KEY = 'finance_tracker_tour_done';
+    const GUEST_MODE_KEY = 'finance_tracker_guest_mode';
 
     const TOUR_STEPS = [
         { title: 'Welcome to Finance Tracker', body: 'Your total liquid balance, monthly surplus, and account split (Bank, UPI, Cash) live on Home. Everything stays local-first on your device and syncs when signed in.' },
@@ -197,6 +198,10 @@
     const state = {
         authView: 'login', // 'login' | 'register'
         authError: '',
+        authFieldErrors: {},
+        authLoading: false,
+        showPass: false,
+        forceAuth: false,
         tab: 'home',
         sub: '',
         kind: 'all',
@@ -392,30 +397,64 @@
 
     // ----- Auth Views -----
 
+    function isGuestMode() {
+        try { return localStorage.getItem(GUEST_MODE_KEY) === 'true'; } catch (e) { return false; }
+    }
+
+    function setGuestMode(val) {
+        try {
+            if (val) localStorage.setItem(GUEST_MODE_KEY, 'true');
+            else localStorage.removeItem(GUEST_MODE_KEY);
+        } catch (e) { /* ignore */ }
+    }
+
     function renderAuthScreen() {
         const isReg = state.authView === 'register';
         const app = $('#app');
         $('#nav').classList.add('hidden');
         app.className = 'auth-only';
+        const fe = state.authFieldErrors || {};
+        const btnLabel = state.authLoading
+            ? (isReg ? 'Creating account…' : 'Signing in…')
+            : (isReg ? 'Create account' : 'Sign in');
+
         app.innerHTML = `<div class="auth-wrap">
             <div class="auth-card">
                 <div class="auth-brand">
                     <div class="nav-logo">₹</div>
                     <div><b>Finance Tracker</b><small>Personal Ledger</small></div>
                 </div>
-                <h2 style="font-size:20px;font-weight:700;margin-bottom:4px">${isReg ? 'Create account' : 'Sign in'}</h2>
-                <p class="small mute" style="margin-bottom:18px">${isReg ? 'Sync your ledger across devices.' : 'Welcome back to your personal ledger.'}</p>
-                <div class="auth-err ${state.authError ? 'show' : ''}" id="auth-err">${esc(state.authError)}</div>
-                <form id="auth-form">
-                    ${isReg ? `<div class="field"><label class="fl" for="auth-name">Name</label><input id="auth-name" autocomplete="name" required placeholder="Your name"></div>` : ''}
-                    <div class="field"><label class="fl" for="auth-email">Email</label><input id="auth-email" type="email" autocomplete="email" required placeholder="you@example.com"></div>
-                    <div class="field"><label class="fl" for="auth-pass">Password</label><input id="auth-pass" type="password" autocomplete="${isReg ? 'new-password' : 'current-password'}" required minlength="6" placeholder="••••••••"></div>
-                    <button class="btn btn-primary" type="submit">${isReg ? 'Create account' : 'Sign in'}</button>
-                </form>
-                <div class="auth-switch">
-                    ${isReg ? 'Already have an account?' : 'New here?'}
-                    <button type="button" data-a="auth-switch:${isReg ? 'login' : 'register'}">${isReg ? 'Sign in' : 'Create account'}</button>
+                <div class="seg" role="tablist" aria-label="Account mode">
+                    <button type="button" role="tab" aria-selected="${!isReg}" class="${!isReg ? 'on' : ''}" data-a="auth-switch:login">Login</button>
+                    <button type="button" role="tab" aria-selected="${isReg}" class="${isReg ? 'on' : ''}" data-a="auth-switch:register">Sign Up</button>
                 </div>
+                <h2 style="font-size:20px;font-weight:700;margin-bottom:4px">${isReg ? 'Create your account' : 'Welcome back'}</h2>
+                <p class="small mute" style="margin-bottom:14px">${isReg ? 'Start backing up your spending securely.' : 'Sign in to access your synced spending data.'}</p>
+                <div class="auth-note">${ico('cloud', 16)}<span>Signing in backs up and syncs your entries, budgets, goals, debts, and recurring bills across all your devices.</span></div>
+                <div class="auth-err ${state.authError ? 'show' : ''}" id="auth-err" role="alert">${esc(state.authError)}</div>
+                <form id="auth-form" novalidate>
+                    ${isReg ? `<div class="field">
+                        <label class="fl" for="auth-name">Name</label>
+                        <input id="auth-name" autocomplete="name" placeholder="Your name" value="${esc(state.authDraftName || '')}">
+                        ${fe.name ? `<div class="field-err">${esc(fe.name)}</div>` : ''}
+                    </div>` : ''}
+                    <div class="field">
+                        <label class="fl" for="auth-email">Email</label>
+                        <input id="auth-email" type="email" autocomplete="email" placeholder="you@example.com" value="${esc(state.authDraftEmail || '')}">
+                        ${fe.email ? `<div class="field-err">${esc(fe.email)}</div>` : ''}
+                    </div>
+                    <div class="field">
+                        <label class="fl" for="auth-pass">Password</label>
+                        <div class="pass-wrap">
+                            <input id="auth-pass" type="${state.showPass ? 'text' : 'password'}" autocomplete="${isReg ? 'new-password' : 'current-password'}" placeholder="At least 6 characters" value="${esc(state.authDraftPass || '')}">
+                            <button type="button" class="pass-toggle" data-a="toggle-pass" aria-label="${state.showPass ? 'Hide password' : 'Show password'}">${ico(state.showPass ? 'eyeOff' : 'eye', 17)}</button>
+                        </div>
+                        ${fe.password ? `<div class="field-err">${esc(fe.password)}</div>` : ''}
+                    </div>
+                    <button class="btn btn-primary" type="submit" ${state.authLoading ? 'disabled' : ''}>${btnLabel}</button>
+                </form>
+                <div class="auth-divider">or</div>
+                <button class="btn auth-guest" type="button" data-a="guest-mode">${ico('wallet', 15)} Continue without account (offline)</button>
                 <div style="text-align:center;margin-top:12px">
                     <button class="btn btn-ghost btn-sm" type="button" data-a="theme">${isDark() ? ico('sun', 14) + ' Light mode' : ico('moon', 14) + ' Dark mode'}</button>
                 </div>
@@ -1066,7 +1105,7 @@
                         <span>Cloud sync</span>
                         <div style="display:flex;align-items:center;gap:8px">
                             <b class="small ${sync.cls === 'offline' ? 'warn' : 'good'}">${esc(sync.label)}</b>
-                            ${loggedIn ? `<button class="btn btn-sm" type="button" data-a="sync-now">Sync</button>` : ''}
+                            ${loggedIn ? `<button class="btn btn-sm" type="button" data-a="sync-now">Sync</button>` : `<button class="btn btn-sm" type="button" data-a="open-auth">Sign in to sync</button>`}
                         </div>
                     </div>
                     <div class="lrow"><span>Full backup</span><button class="btn btn-sm" type="button" data-a="backup">${ico('download', 13)} JSON</button></div>
@@ -1168,11 +1207,13 @@
 
     function render() {
         const loggedIn = typeof global.isLoggedIn === 'function' ? global.isLoggedIn() : false;
+        const guest = !loggedIn && isGuestMode();
+        const user = loggedIn && typeof global.getCurrentUser === 'function' ? global.getCurrentUser() : null;
         const app = $('#app');
         const nav = $('#nav');
         if (!app || !nav) return;
 
-        if (!loggedIn) {
+        if (state.forceAuth || (!loggedIn && !guest)) {
             if (global.FinanceCharts) global.FinanceCharts.destroy();
             renderAuthScreen();
             return;
@@ -1212,6 +1253,13 @@
                 `<button type="button" class="${state.tab === k ? 'on' : ''}" data-a="tab:${k}">${ico(ic, 19)}<span>${l}</span></button>`
             ).join('')}
             <div class="nav-balance"><small>Total Balance</small><b class="num">${inr(S().calculateTotalBalancePaise())}</b></div>
+            <div class="nav-account">
+                ${loggedIn
+                    ? `<div class="acct-info"><b>${esc(user?.name || 'Account')}</b><small>${esc(user?.email || 'Synced')}</small></div>
+                       <button type="button" class="acct-btn" data-a="logout" aria-label="Log out">${ico('logout', 13)} Logout</button>`
+                    : `<button type="button" class="acct-signin" data-a="open-auth">${ico('cloud', 14)} Sign in to sync</button>`
+                }
+            </div>
             <div class="nav-hint"><span>Quick add</span><span class="kbd">A</span></div>
         `;
 
@@ -1219,11 +1267,15 @@
             ? `<div class="banner-update noprint"><span>New version ready</span><button type="button" data-a="sw-reload">Reload</button></div>`
             : '';
 
+        const headerAction = loggedIn
+            ? `<span class="pill-status ${sync.cls}" id="sync-badge">${esc(sync.label)}</span>`
+            : `<button class="pill-btn" id="sync-badge" type="button" data-a="open-auth">${ico('cloud', 13)} Sign in to sync</button>`;
+
         app.className = (state.tab === 'add' || (state.tab === 'more' && (state.sub === 'chat' || state.sub === 'import'))) ? 'narrow' : '';
         app.innerHTML = `${updateBanner}<header class="top">
             <div class="title-wrap"><h1>${title}</h1><p>${sub}</p></div>
             <div class="head-actions">
-                <span class="pill-status ${sync.cls}" id="sync-badge">${esc(sync.label)}</span>
+                ${headerAction}
                 <button class="icon-btn" type="button" data-a="theme" aria-label="Switch theme">${isDark() ? ico('sun', 16) : ico('moon', 16)}</button>
             </div>
         </header><div class="view-enter">${Views[state.tab]()}</div>`;
@@ -1268,29 +1320,63 @@
 
     // ----- Cloud Sync (T14 hooks cleanly here) -----
 
-    async function syncWithServer() {
+    let autoSyncTimer = null;
+    let isApplyingRemote = false;
+
+    function scheduleAutoSync() {
+        if (isApplyingRemote) return;
+        if (!navigator.onLine) return;
+        const token = typeof global.getAuthToken === 'function' ? global.getAuthToken() : null;
+        if (!token) return;
+        clearTimeout(autoSyncTimer);
+        autoSyncTimer = setTimeout(() => { syncWithServer(); }, 450);
+    }
+
+    async function syncWithServer({ pullFirst = false } = {}) {
         if (!navigator.onLine) return;
         const token = typeof global.getAuthToken === 'function' ? global.getAuthToken() : null;
         if (!token || state.syncing) return;
         state.syncing = true;
         render();
         try {
-            const payload = S().exportAll();
-            const res = await fetch('/api/sync', {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    Authorization: `Bearer ${token}`
-                },
-                body: JSON.stringify({
-                    since: S().getMeta('last_sync_at') || null,
-                    ...payload
-                })
-            });
+            let res;
+            const localEmpty = S().listEntries({ includeDeleted: true }).length === 0
+                && S().listGoals({ includeDeleted: true }).length === 0
+                && S().listPeople({ includeDeleted: true }).length === 0
+                && S().listRecurring({ includeDeleted: true }).length === 0;
+
+            if (pullFirst || (localEmpty && !S().getMeta('last_sync_at'))) {
+                res = await fetch('/api/sync', {
+                    method: 'GET',
+                    headers: { Authorization: `Bearer ${token}` }
+                });
+            } else {
+                const payload = S().exportAll();
+                res = await fetch('/api/sync', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        Authorization: `Bearer ${token}`
+                    },
+                    body: JSON.stringify({
+                        since: S().getMeta('last_sync_at') || null,
+                        ...payload
+                    })
+                });
+            }
             if (res.ok) {
                 const data = await res.json();
                 if (data && data.snapshot) {
-                    await S().replaceAll(data.snapshot);
+                    const hasCloudData = ['entries', 'accounts', 'goals', 'recurring', 'budgets', 'people']
+                        .some(k => Array.isArray(data.snapshot[k]) && data.snapshot[k].length > 0);
+                    if (hasCloudData) {
+                        isApplyingRemote = true;
+                        try {
+                            await S().replaceAll(data.snapshot);
+                        } finally {
+                            isApplyingRemote = false;
+                        }
+                    }
                 }
                 S().setMeta('last_sync_at', data.serverTime || new Date().toISOString());
                 state.lastSyncLabel = 'Synced';
@@ -1315,8 +1401,37 @@
             const [a, x, y] = parts;
 
             if (a === 'auth-switch') {
+                state.authDraftName = $('#auth-name')?.value ?? state.authDraftName ?? '';
+                state.authDraftEmail = $('#auth-email')?.value ?? state.authDraftEmail ?? '';
+                state.authDraftPass = $('#auth-pass')?.value ?? state.authDraftPass ?? '';
                 state.authView = x;
                 state.authError = '';
+                state.authFieldErrors = {};
+                render();
+                return;
+            }
+            if (a === 'toggle-pass') {
+                state.authDraftName = $('#auth-name')?.value ?? state.authDraftName ?? '';
+                state.authDraftEmail = $('#auth-email')?.value ?? state.authDraftEmail ?? '';
+                state.authDraftPass = $('#auth-pass')?.value ?? state.authDraftPass ?? '';
+                state.showPass = !state.showPass;
+                render();
+                return;
+            }
+            if (a === 'guest-mode') {
+                setGuestMode(true);
+                state.forceAuth = false;
+                state.authError = '';
+                state.authFieldErrors = {};
+                state.tab = 'home';
+                render();
+                return;
+            }
+            if (a === 'open-auth') {
+                state.forceAuth = true;
+                state.authView = 'login';
+                state.authError = '';
+                state.authFieldErrors = {};
                 render();
                 return;
             }
@@ -1634,11 +1749,24 @@
                 return;
             } else if (a === 'logout') {
                 if (typeof global.apiLogout === 'function') global.apiLogout();
-                S().clearInMemoryForLogout();
+                setGuestMode(false);
+                state.forceAuth = false;
                 state.authView = 'login';
                 state.authError = '';
+                state.authFieldErrors = {};
+                state.authDraftName = '';
+                state.authDraftEmail = '';
+                state.authDraftPass = '';
+                state.lastSyncLabel = '';
                 state.tab = 'home';
-                toast('Signed out');
+                const done = typeof S().clearAllForLogout === 'function'
+                    ? S().clearAllForLogout()
+                    : Promise.resolve(S().clearInMemoryForLogout());
+                done.then(() => {
+                    toast('Signed out');
+                    render();
+                });
+                return;
             } else if (a === 'quick-chat') {
                 askAdvisor(parts.slice(1).join(':'));
                 return;
@@ -1659,28 +1787,56 @@
             }
             if (e.target.id === 'auth-form') {
                 e.preventDefault();
-                state.authError = '';
-                const email = ($('#auth-email')?.value || '').trim();
+                if (state.authLoading) return;
+                const name = ($('#auth-name')?.value || '').trim();
+                const email = ($('#auth-email')?.value || '').trim().toLowerCase();
                 const password = $('#auth-pass')?.value || '';
-                if (state.authView === 'register') {
-                    const name = ($('#auth-name')?.value || '').trim();
-                    const res = await global.registerUser(name, email, password);
-                    if (!res.success) {
-                        state.authError = res.error || 'Registration failed';
-                        render();
-                        return;
-                    }
-                } else {
-                    const res = await global.loginUser(email, password);
-                    if (!res.success) {
-                        state.authError = res.error || 'Invalid credentials';
-                        render();
-                        return;
-                    }
+                state.authDraftName = name;
+                state.authDraftEmail = email;
+                state.authDraftPass = password;
+                state.authError = '';
+                state.authFieldErrors = {};
+
+                if (state.authView === 'register' && !name) {
+                    state.authFieldErrors.name = 'Please enter your name.';
                 }
+                if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+                    state.authFieldErrors.email = 'Please enter a valid email address.';
+                }
+                if (!password || password.length < 6) {
+                    state.authFieldErrors.password = 'Password must be at least 6 characters.';
+                }
+                if (Object.keys(state.authFieldErrors).length > 0) {
+                    render();
+                    return;
+                }
+
+                state.authLoading = true;
+                render();
+                let res;
+                try {
+                    res = state.authView === 'register'
+                        ? await global.registerUser(name, email, password)
+                        : await global.loginUser(email, password);
+                } finally {
+                    state.authLoading = false;
+                }
+                if (!res || !res.success) {
+                    state.authError = res?.error || (state.authView === 'register' ? 'Registration failed' : 'Invalid email or password');
+                    render();
+                    return;
+                }
+                const wasRegister = state.authView === 'register';
+                setGuestMode(false);
+                state.forceAuth = false;
+                state.authDraftPass = '';
                 state.tab = 'home';
                 render();
-                syncWithServer();
+                // On Login, pull authoritative MongoDB data first so blank defaults never overwrite cloud data
+                await syncWithServer({ pullFirst: !wasRegister });
+                if (wasRegister && S().listEntries({ includeDeleted: true }).length > 0) {
+                    await syncWithServer({ pullFirst: false });
+                }
             }
         });
 
@@ -1822,10 +1978,21 @@
         if (S() && S().ready) {
             await S().ready;
         }
+        if (S() && typeof S().subscribe === 'function') {
+            S().subscribe(ev => {
+                if (ev && ['entry:add', 'entry:update', 'entry:delete', 'entry:restore', 'account:save', 'goal:save', 'goal:delete', 'person:save', 'recurring:save', 'recurring:replace', 'recurring:delete', 'budget:save'].includes(ev.type)) {
+                    scheduleAutoSync();
+                }
+            });
+        }
         if (typeof global.processDueRecurring === 'function') {
             global.processDueRecurring();
         }
         render();
+        // Pull latest cloud state when already signed in on load
+        if (typeof global.isLoggedIn === 'function' && global.isLoggedIn() && navigator.onLine) {
+            syncWithServer({ pullFirst: S().listEntries({ includeDeleted: true }).length === 0 });
+        }
         // Auto-show lightweight walkthrough once for signed-in first-time users
         try {
             if (typeof global.isLoggedIn === 'function' && global.isLoggedIn() && !localStorage.getItem(TOUR_DONE_KEY)) {

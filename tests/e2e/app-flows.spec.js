@@ -236,3 +236,107 @@ test('Phase 1-3 Audit: CSP headers, multi-viewport responsiveness (1440/1280/820
   // Verify zero CSP violations across entire session
   expect(cspViolations, `CSP violations: ${cspViolations.join('\n')}`).toEqual([]);
 });
+
+test('Auth UX & cross-device sync: inline validation, password toggle, guest mode, Register -> Add -> wipe IndexedDB/localStorage -> Login restores data, Logout isolates accounts', async ({ page }) => {
+  const consoleErrors = [];
+  const cspViolations = [];
+  page.on('console', msg => {
+    const txt = msg.text();
+    if (/content security policy|refused to/i.test(txt)) cspViolations.push(txt);
+    else if (msg.type() === 'error') consoleErrors.push(txt);
+  });
+
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto('/');
+
+  // Auth screen polish checks
+  await expect(page.locator('#auth-form')).toBeVisible();
+  await expect(page.locator('.auth-note')).toContainText('syncs');
+
+  // Switch to Sign Up tab and test inline validation
+  await page.click('[data-a="auth-switch:register"]');
+  await page.click('#auth-form button[type="submit"]');
+  await expect(page.locator('.field-err').first()).toBeVisible();
+
+  // Password show/hide toggle
+  await expect(page.locator('#auth-pass')).toHaveAttribute('type', 'password');
+  await page.click('[data-a="toggle-pass"]');
+  await expect(page.locator('#auth-pass')).toHaveAttribute('type', 'text');
+  await page.click('[data-a="toggle-pass"]');
+  await expect(page.locator('#auth-pass')).toHaveAttribute('type', 'password');
+
+  // Guest / offline mode stays available and shows "Sign in to sync"
+  await page.click('[data-a="guest-mode"]');
+  await expect(page.locator('#sync-badge')).toContainText('Sign in to sync');
+  await expect(page.locator('.nav-account')).toContainText('Sign in to sync');
+  await page.click('#sync-badge');
+  await expect(page.locator('#auth-form')).toBeVisible();
+
+  // Register real User 1 against backend
+  const email1 = `sync1-${Date.now()}@example.com`;
+  await page.click('[data-a="auth-switch:register"]');
+  await page.fill('#auth-name', 'Sync One');
+  await page.fill('#auth-email', email1);
+  await page.fill('#auth-pass', 'password123');
+  await page.click('#auth-form button[type="submit"]');
+  await expect(page.locator('.hero-card')).toBeVisible();
+  // Dismiss onboarding tour if visible
+  if (await page.locator('#tour-skip').isVisible()) await page.click('#tour-skip');
+  await expect(page.locator('.nav-account')).toContainText('Sync One');
+
+  // Add an expense + goal + loan and wait for auto-sync
+  await page.evaluate(() => {
+    const S = FinanceStore;
+    const m = S.monthKey(0);
+    S.addEntry({ type: 'expense', amount: 420, category: 'Food', note: 'Cross-device biryani', date: `${m}-05` });
+    const g = S.saveGoal({ name: 'Phone fund', target: 20000 });
+    S.addEntry({ type: 'save', amount: 1500, category: 'Savings', goalId: g.id, note: 'Phone stash', date: `${m}-06` });
+  });
+  await page.waitForTimeout(1000);
+  await page.click('[data-a="tab:more"]');
+  await page.click('[data-a="sub:settings"]');
+  await page.click('[data-a="sync-now"]');
+  await expect(page.locator('#sync-badge')).toContainText('Synced');
+
+  // Simulate fresh browser/device: wipe IndexedDB + localStorage and reload
+  await page.evaluate(async () => {
+    localStorage.clear();
+    await new Promise(resolve => {
+      const req = indexedDB.deleteDatabase('finance_tracker_db');
+      req.onsuccess = req.onerror = req.onblocked = () => resolve();
+    });
+  });
+  await page.reload();
+  await expect(page.locator('#auth-form')).toBeVisible();
+
+  // Login again as User 1 -> must pull entry & goal back from server
+  await page.fill('#auth-email', email1);
+  await page.fill('#auth-pass', 'password123');
+  await page.click('#auth-form button[type="submit"]');
+  await expect(page.locator('.hero-card')).toBeVisible();
+  if (await page.locator('#tour-skip').isVisible()) await page.click('#tour-skip');
+  await expect.poll(async () => {
+    return page.evaluate(() => FinanceStore.listEntries().some(e => e.note === 'Cross-device biryani' && e.amountPaise === 42000));
+  }, { timeout: 5000 }).toBe(true);
+  expect(await page.evaluate(() => FinanceStore.listGoals().some(g => g.name === 'Phone fund'))).toBe(true);
+
+  // Logout clears token & local data; User 2 MUST NOT see User 1's entry
+  await page.click('.nav-account [data-a="logout"]');
+  await expect(page.locator('#auth-form')).toBeVisible();
+  expect(await page.evaluate(() => localStorage.getItem('finance_tracker_token'))).toBeNull();
+
+  const email2 = `sync2-${Date.now()}@example.com`;
+  await page.click('[data-a="auth-switch:register"]');
+  await page.fill('#auth-name', 'Sync Two');
+  await page.fill('#auth-email', email2);
+  await page.fill('#auth-pass', 'password123');
+  await page.click('#auth-form button[type="submit"]');
+  await expect(page.locator('.hero-card')).toBeVisible();
+  if (await page.locator('#tour-skip').isVisible()) await page.click('#tour-skip');
+  await page.waitForTimeout(500);
+  expect(await page.evaluate(() => FinanceStore.listEntries().length)).toBe(0);
+  expect(await page.evaluate(() => FinanceStore.listGoals().length)).toBe(0);
+
+  expect(cspViolations, `CSP violations: ${cspViolations.join('\n')}`).toEqual([]);
+  expect(consoleErrors, `Console errors: ${consoleErrors.join('\n')}`).toEqual([]);
+});
