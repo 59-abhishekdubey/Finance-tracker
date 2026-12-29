@@ -21,9 +21,15 @@
     }
 
     function inrShort(v) {
-        if (v >= 1e5) return '₹' + (v / 1e5).toFixed(1) + 'L';
-        if (v >= 1000) return '₹' + Math.round(v / 1000) + 'k';
-        return '₹' + v;
+        if (v >= 1e5) {
+            const l = v / 1e5;
+            return '₹' + (Number.isInteger(l) ? l : Number(l.toFixed(1))) + 'L';
+        }
+        if (v >= 1000) {
+            const k = v / 1000;
+            return '₹' + (Number.isInteger(k) ? k : Number(k.toFixed(1))) + 'k';
+        }
+        return '₹' + Math.round(v);
     }
 
     function renderCharts(viewState) {
@@ -238,5 +244,5 @@
         }
     }
 
-    global.FinanceCharts = { render: renderCharts, destroy: destroyCharts };
+    global.FinanceCharts = { render: renderCharts, destroy: destroyCharts, inrShort };
 })(typeof globalThis !== 'undefined' ? globalThis : window);

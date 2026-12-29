@@ -97,7 +97,13 @@ app.use('/js', express.static(path.join(rootDir, 'js'), {
 }));
 app.use('/assets', express.static(path.join(rootDir, 'assets'), {
     ...staticOpts,
-    setHeaders: res => res.setHeader('Cache-Control', 'public, max-age=86400')
+    setHeaders: (res, filePath) => {
+        if (/[\\/]vendor[\\/]/.test(filePath)) {
+            res.setHeader('Cache-Control', 'public, max-age=0, must-revalidate');
+        } else {
+            res.setHeader('Cache-Control', 'public, max-age=86400');
+        }
+    }
 }));
 
 app.get(['/', '/index.html'], (req, res) => {

@@ -340,3 +340,51 @@ test('Auth UX & cross-device sync: inline validation, password toggle, guest mod
   expect(cspViolations, `CSP violations: ${cspViolations.join('\n')}`).toEqual([]);
   expect(consoleErrors, `Console errors: ${consoleErrors.join('\n')}`).toEqual([]);
 });
+
+test('Charts: all 4 Review charts render drawn pixels in Light & Dark mode and Y-axis ticks stay unique', async ({ page }) => {
+  const cspViolations = [];
+  const consoleErrors = [];
+  page.on('console', msg => {
+    const txt = msg.text();
+    if (/content security policy|refused to/i.test(txt)) cspViolations.push(txt);
+    else if (msg.type() === 'error') consoleErrors.push(txt);
+  });
+
+  await setupAuthedPage(page);
+  await page.evaluate(() => {
+    const S = FinanceStore;
+    const m = S.monthKey(0);
+    S.addEntry({ type: 'income', amount: 15000, category: 'Salary', date: `${m}-01` });
+    S.addEntry({ type: 'expense', amount: 1200, category: 'Food', date: `${m}-02` });
+    S.addEntry({ type: 'expense', amount: 1400, category: 'Travel', date: `${m}-03` });
+    S.addEntry({ type: 'save', amount: 3000, category: 'Savings', date: `${m}-04` });
+    FinanceUI.navigate('review');
+  });
+
+  // Verify Y-axis short formatter produces unique labels (no duplicate ₹1k ticks)
+  const ticks = await page.evaluate(() => [0, 500, 1000, 1200, 1400, 1500, 2000, 100000, 150000].map(v => FinanceCharts.inrShort(v)));
+  expect(ticks).toEqual(['₹0', '₹500', '₹1k', '₹1.2k', '₹1.4k', '₹1.5k', '₹2k', '₹1L', '₹1.5L']);
+  expect(new Set(ticks).size).toBe(ticks.length);
+
+  for (const theme of ['light', 'dark']) {
+    await page.evaluate(t => {
+      document.documentElement.dataset.theme = t;
+      FinanceUI.navigate('review');
+    }, theme);
+    await page.waitForTimeout(150);
+    const stats = await page.evaluate(() => ['ch-trend', 'ch-daily', 'ch-donut', 'ch-week'].map(id => {
+      const c = document.getElementById(id);
+      if (!c) return { id, drawnPixels: 0 };
+      const data = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+      let nonZero = 0;
+      for (let i = 3; i < data.length; i += 4) if (data[i] > 0) nonZero++;
+      return { id, drawnPixels: nonZero };
+    }));
+    for (const s of stats) {
+      expect(s.drawnPixels, `Expected non-blank canvas ${s.id} in ${theme} mode`).toBeGreaterThan(500);
+    }
+  }
+
+  expect(cspViolations).toEqual([]);
+  expect(consoleErrors).toEqual([]);
+});
