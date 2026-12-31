@@ -1038,7 +1038,7 @@
                 const hdrOpts = (sel) => ci.headers.map((h, i) => `<option value="${i}" ${Number(sel) === i ? 'selected' : ''}>${esc(h)}</option>`).join('');
                 const dupCount = ci.rows.filter(r => r.isDuplicate).length;
                 body = `<div class="row-2" style="margin-top:12px">
-                    <div class="field"><label class="fl" for="csv-bank">Bank / format name</label><input id="csv-bank" value="${esc(ci.bankName)}" placeholder="e.g. HDFC"></div>
+                    <div class="field"><label class="fl" for="csv-bank">Bank / format name</label><input id="csv-bank" value="${esc(ci.bankName)}" placeholder="e.g. My Bank"></div>
                     <div class="field"><label class="fl" for="csv-acc">Import into account</label><select id="csv-acc">${S().listAccounts().map(a => `<option value="${esc(a.id)}">${esc(a.name)}</option>`).join('')}</select></div>
                 </div>
                 <div class="row-2">

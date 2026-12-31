@@ -13,7 +13,9 @@ delete process.env.OPENAI_API_KEY;
 delete process.env.ANTHROPIC_API_KEY;
 delete process.env.AI_API_KEY;
 
+const jwt = require('jsonwebtoken');
 const aiController = require('../../backend/controllers/aiController');
+const syncController = require('../../backend/controllers/syncController');
 const app = require('../../server');
 
 function request(server, method, urlPath, body = null, headers = {}) {
@@ -192,6 +194,118 @@ test('T14 & T24: server sync isolates users, LWW merges, soft deletes, blocks se
       lastStatus = r.status;
     }
     assert.equal(lastStatus, 429);
+  } finally {
+    await new Promise(resolve => server.close(resolve));
+  }
+});
+
+test('Security hardening: NoSQL query rejection, JWT algorithm pinning, sync allowlist & prototype stripping, budget validation', async () => {
+  // Direct unit check on sanitizeRecord for non-entries collections
+  const poisonedAcc = JSON.parse('{"id":"acc_evil","name":"Wallet","openingBalancePaise":5000,"__proto__":{"polluted":true},"constructor":{"prototype":{"x":1}},"prototype":{"y":2},"$ne":"bad","a.b":"dot","extraEvil":"drop-me"}');
+  const cleanAcc = syncController.sanitizeRecord('accounts', poisonedAcc);
+  assert.ok(cleanAcc);
+  assert.equal(cleanAcc.data.name, 'Wallet');
+  assert.equal(cleanAcc.data.openingBalancePaise, 5000);
+  assert.equal(Object.prototype.hasOwnProperty.call(cleanAcc.data, '__proto__'), false);
+  assert.equal(Object.prototype.hasOwnProperty.call(cleanAcc.data, 'constructor'), false);
+  assert.equal(Object.prototype.hasOwnProperty.call(cleanAcc.data, 'prototype'), false);
+  assert.equal(Object.prototype.hasOwnProperty.call(cleanAcc.data, '$ne'), false);
+  assert.equal(Object.prototype.hasOwnProperty.call(cleanAcc.data, 'a.b'), false);
+  assert.equal(Object.prototype.hasOwnProperty.call(cleanAcc.data, 'extraEvil'), false);
+  assert.equal(({}).polluted, undefined);
+
+  const cleanRec = syncController.sanitizeRecord('recurring', {
+    id: 'rec_1', name: 'Rent', amount: 12000, category: 'Bills',
+    accountId: 'acc_bank', transactionType: 'expense', frequency: 'monthly',
+    startDate: '2026-12-01', nextDue: '2027-01-01', anchorDay: 1,
+    isActive: true, sneaky: 'ignored'
+  });
+  assert.equal(cleanRec.data.amountPaise, 1200000);
+  assert.equal(cleanRec.data.amount, 12000);
+  assert.equal(cleanRec.data.sneaky, undefined);
+
+  const server = await new Promise(resolve => {
+    const s = app.listen(0, () => resolve(s));
+  });
+  try {
+    const reg = await request(server, 'POST', '/api/auth/register', {
+      name: 'Sec User', email: 'sec@test.local', password: 'password123'
+    });
+    assert.equal(reg.status, 201);
+    const token = reg.json.token;
+
+    // Strict Bearer extraction: malformed header must fail 401
+    const badBearer = await request(server, 'GET', '/api/auth/me', null, { Authorization: `Bearer${token}` });
+    assert.equal(badBearer.status, 401);
+
+    // JWT algorithm pinning: HS512 token signed with same secret must be rejected (only HS256 allowed)
+    const hs512Token = jwt.sign({ userId: reg.json.user.id }, process.env.JWT_SECRET, { algorithm: 'HS512', expiresIn: '1h' });
+    const wrongAlg = await request(server, 'GET', '/api/auth/me', null, { Authorization: `Bearer ${hs512Token}` });
+    assert.equal(wrongAlg.status, 401);
+
+    // Unsigned alg:none token must be rejected
+    const noneToken = [
+      Buffer.from(JSON.stringify({ alg: 'none', typ: 'JWT' })).toString('base64url'),
+      Buffer.from(JSON.stringify({ userId: reg.json.user.id })).toString('base64url'),
+      ''
+    ].join('.');
+    const noneRes = await request(server, 'GET', '/api/auth/me', null, { Authorization: `Bearer ${noneToken}` });
+    assert.equal(noneRes.status, 401);
+
+    // NoSQL query operator injection rejected with 400
+    const sq1 = await request(server, 'GET', '/api/transactions?category[$ne]=food', null, { Authorization: `Bearer ${token}` });
+    assert.equal(sq1.status, 400);
+    const sq2 = await request(server, 'GET', '/api/transactions?startDate[$gt]=2000-01-01&endDate=2026-12-31', null, { Authorization: `Bearer ${token}` });
+    assert.equal(sq2.status, 400);
+    const sq3 = await request(server, 'GET', '/api/transactions?type[]=expense', null, { Authorization: `Bearer ${token}` });
+    assert.equal(sq3.status, 400);
+
+    // Plain string query still succeeds
+    const okQ = await request(server, 'GET', '/api/transactions?category=food&type=expense', null, { Authorization: `Bearer ${token}` });
+    assert.equal(okQ.status, 200);
+
+    // Sync endpoint strips unknown/dangerous keys on non-entries collections
+    const syncRaw = `{"goals":[{"id":"goal_1","name":"Trip","targetPaise":50000,"__proto__":{"p":1},"evil":"no"}]}`;
+    const syncRes = await new Promise((resolve, reject) => {
+      const addr = server.address();
+      const req = http.request({
+        hostname: '127.0.0.1',
+        port: addr.port,
+        path: '/api/sync',
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Content-Length': Buffer.byteLength(syncRaw),
+          Authorization: `Bearer ${token}`
+        }
+      }, res => {
+        let raw = '';
+        res.on('data', c => raw += c);
+        res.on('end', () => resolve({ status: res.statusCode, json: JSON.parse(raw) }));
+      });
+      req.on('error', reject);
+      req.write(syncRaw);
+      req.end();
+    });
+    assert.equal(syncRes.status, 200);
+    assert.equal(syncRes.json.snapshot.goals.length, 1);
+    assert.equal(syncRes.json.snapshot.goals[0].name, 'Trip');
+    assert.equal(syncRes.json.snapshot.goals[0].evil, undefined);
+    assert.equal(({}).p, undefined);
+
+    // Budget endpoint rejects negative / NaN individual fields
+    const negBudget = await request(server, 'POST', '/api/budget', {
+      total: 1000, needs: -100, wants: 600, savings: 500
+    }, { Authorization: `Bearer ${token}` });
+    assert.equal(negBudget.status, 400);
+    const nanBudget = await request(server, 'POST', '/api/budget', {
+      total: 1000, needs: 'abc', wants: 500, savings: 500
+    }, { Authorization: `Bearer ${token}` });
+    assert.equal(nanBudget.status, 400);
+    const okBudget = await request(server, 'POST', '/api/budget', {
+      total: 10000, needs: 5000, wants: 3000, savings: 2000
+    }, { Authorization: `Bearer ${token}` });
+    assert.equal(okBudget.status, 200);
   } finally {
     await new Promise(resolve => server.close(resolve));
   }
