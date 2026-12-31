@@ -8,6 +8,13 @@ const { store, createId } = require('../config/memoryStore');
 exports.getTransactions = async (req, res) => {
     try {
         const { startDate, endDate, category, type } = req.query;
+        const isPlainString = v => v === undefined || typeof v === 'string';
+        if (!isPlainString(startDate) || !isPlainString(endDate) || !isPlainString(category) || !isPlainString(type)) {
+            return res.status(400).json({
+                success: false,
+                error: 'Invalid query parameter type'
+            });
+        }
         
         if (!isDBConnected()) {
             let transactions = [...store.transactions.values()].filter(t => t.userId === req.userId);
@@ -28,15 +35,15 @@ exports.getTransactions = async (req, res) => {
         const query = { userId: req.userId };
         
         if (startDate && endDate) {
-            query.date = { $gte: startDate, $lte: endDate };
+            query.date = { $gte: String(startDate), $lte: String(endDate) };
         }
         
         if (category) {
-            query.category = category;
+            query.category = String(category);
         }
         
         if (type) {
-            query.transactionType = type;
+            query.transactionType = String(type);
         }
         
         const transactions = await Transaction.find(query)

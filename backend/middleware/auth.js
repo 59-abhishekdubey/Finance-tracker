@@ -5,8 +5,10 @@ const { store } = require('../config/memoryStore');
 
 const authMiddleware = async (req, res, next) => {
     try {
-        // Get token from header
-        const token = req.header('Authorization')?.replace('Bearer ', '');
+        // Verify token (strict Bearer extraction + pinned algorithm)
+        const authHeader = req.header('Authorization') || '';
+        const match = authHeader.match(/^Bearer\s+([^\s]+)$/i);
+        const token = match ? match[1] : '';
         
         if (!token) {
             return res.status(401).json({ 
@@ -16,7 +18,9 @@ const authMiddleware = async (req, res, next) => {
         }
         
         // Verify token
-        const decoded = jwt.verify(token, process.env.JWT_SECRET);
+        const decoded = jwt.verify(token, process.env.JWT_SECRET, {
+            algorithms: ['HS256']
+        });
         
         // Find user
         const user = isDBConnected()

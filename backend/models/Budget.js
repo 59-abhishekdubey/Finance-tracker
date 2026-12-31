@@ -42,12 +42,11 @@ const budgetSchema = new mongoose.Schema({
 });
 
 // Validate 50/30/20 rule (optional - can be flexible)
-budgetSchema.pre('save', function(next) {
+budgetSchema.pre('save', async function() {
     const sum = this.needs + this.wants + this.savings;
     if (Math.abs(sum - this.total) > 1) { // Allow 1 rupee rounding error
-        return next(new Error('Budget categories must sum to total budget'));
+        throw new Error('Budget categories must sum to total budget');
     }
-    next();
 });
 
 module.exports = mongoose.model('Budget', budgetSchema);
